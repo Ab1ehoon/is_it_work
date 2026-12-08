@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라운딩 점검</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #f5f6f8; }
+  h1 { font-size: 20px; }
+  select, button { font-size: 18px; padding: 12px; width: 100%; margin: 6px 0; border-radius: 8px; }
+  #start { background: #2f6db5; color: #fff; border: 0; }
+  #cover { display: none; position: fixed; inset: 0; background: #000; color: #888;
+           align-items: center; justify-content: center; flex-direction: column; z-index: 10; }
+  #cover button { width: 70%; background: #c0392b; color: #fff; border: 0; }
+  video { width: 1px; height: 1px; opacity: 0; }   /* 화면에는 보이지 않게 */
+  .item { background: #fff; padding: 12px; border-radius: 8px; margin: 8px 0; }
+  .위험 { border-left: 6px solid #c0392b; } .확인 { border-left: 6px solid #e1a100; }
+</style>
+</head>
+<body>
+<h1>라운딩 점검</h1>
+<select id="room">{% for r in rooms %}<option>{{ r }}</option>{% endfor %}</select>
+<button id="start">점검 시작 (시작 후 앞주머니에 넣기)</button>
+<div id="summary"></div>
+
+<div id="cover">
+  <p>점검 중 · 화면을 보지 않아도 됩니다</p>
+  <p id="status"></p>
+  <button id="stop">점검 종료</button>
+</div>
+<video id="cam" autoplay playsinline muted></video>
+
+<script>
+const FPS = 1;                       // 탐지용 전송 간격 (초당 장수)
+const video = document.getElementById("cam");
+const canvas = document.createElement("canvas");
+let session = null, timer = null, stream = null, wakeLock = null, audioCtx = null;
+
+function beep() {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(); o.frequency.value = 880;
+  o.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.3);
+}
+
+document.getElementById("start").onclick = async () => {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();   // 버튼을 누른 순간 소리 허용
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  } catch (e) { alertBox("카메라를 열 수 없습니다. HTTPS 주소인지, 권한을 허용했는지 확인하세요."); return; }
+  video.srcObject = stream;
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (e) {}
+
+  const room = document.getElementById("room").value;
+  const r = await fetch("/api/session/start", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ room, fps: FPS }) });
+  session = (await r.json()).session;
+  document.getElementById("cover").style.display = "flex";
+  timer = setInterval(sendFrame, 1000 / FPS);
+};
+
+function sendFrame() {
+  if (!video.videoWidth) return;
+  canvas.width = 640;
+  canvas.height = Math.round(640 * video.videoHeight / video.videoWidth);
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob(async blob => {
+    const form = new FormData();
+    form.append("session", session);
+    form.append("frame", blob, "f.jpg");
+    const res = await (await fetch("/api/frame", { method: "POST", body: form })).json();
+    document.getElementById("status").textContent = res.bed_visible ? "침대 확인 중" : "침대를 찾는 중";
+    if (res.alert) { navigator.vibrate?.([300, 100, 300]); beep(); }
+  }, "image/jpeg", 0.7);
+}
+
+document.getElementById("stop").onclick = async () => {
+  clearInterval(timer);
+  stream?.getTracks().forEach(t => t.stop());
+  wakeLock?.release?.();
+  document.getElementById("cover").style.display = "none";
+  const room = document.getElementById("room").value;
+  const r = await fetch("/api/session/end", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ session }) });
+  showSummary(await r.json(), room);
+};
+
+function showSummary(s, room) {
+  const box = document.getElementById("summary");
+  let items = s.items.length ? s.items : (s.recheck || []);
+  let html = `<h2>${room}호 점검 결과</h2>`;
+  if (!s.items.length && s.recheck) html += `<p>영상에서 확정된 위험이 없어 가장 선명한 사진으로 다시 판정했습니다.</p>`;
+  if (!items.length) html += `<p>새로 생긴 위험이 없습니다.</p>`;
+  for (const it of items) {
+    const cls = it.level === "위험" ? "위험" : "확인";
+    html += `<div class="item ${cls}"><b>${it.level}</b> · ${it.cls}<br>
+      <button onclick="act('${room}','${it.cls}','done',this)">조치 완료</button>
+      <button onclick="act('${room}','${it.cls}','dismiss',this)">확인·해제 (다음부터 알리지 않음)</button></div>`;
+  }
+  box.innerHTML = html;
+}
+
+async function act(room, cls, action, btn) {
+  await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify({ session, room, cls, action }) });
+  btn.parentElement.innerHTML += "<br>기록했습니다.";
+}
+
+function alertBox(msg) { document.getElementById("summary").innerHTML = `<p>${msg}</p>`; }
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# 모델 가중치·데이터·녹화 (용량 큼, 개인정보 포함 가능 → 커밋 금지)
+*.pt
+*.onnx
+data/*
+!data/README.md
+recordings/
+runs/
+*.db
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Android
+*.iml
+.gradle/
+local.properties
+build/
