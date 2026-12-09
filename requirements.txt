@@ -1,4 +1,5 @@
 flask
-ultralytics
+ultralytics==8.4.231
+torch==2.15.0
 opencv-python
 numpy
