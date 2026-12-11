@@ -1,7 +1,9 @@
--- Oracle 테이블 초안 (SQL Developer에서 실행)
+-- Oracle 테이블 (SQL Developer에서 실행). API 명세서 기준 2026-12-11 수정
+-- 주의: GENERATED ... AS IDENTITY는 Oracle 12c 이상. 11g(XE)이면 시퀀스로 바꿔야 함
 CREATE TABLE room (
   room_no      VARCHAR2(10) PRIMARY KEY,
   ward         VARCHAR2(30),
+  beds         NUMBER(2) DEFAULT 1,
   high_risk    CHAR(1) DEFAULT 'N' CHECK (high_risk IN ('Y','N'))
 );
 
@@ -25,8 +27,12 @@ CREATE TABLE risk_item (                     -- 점검에서 인정된 위험 �
   item_id      NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   session_id   VARCHAR2(20) REFERENCES round_check(session_id),
   cls          VARCHAR2(30),
-  risk_level   VARCHAR2(20),                 -- 위험 / 확인 필요
-  conf         NUMBER(4,3)
+  risk_level   VARCHAR2(10) CHECK (risk_level IN ('risk','check')),
+  conf         NUMBER(4,3),
+  bed_no       NUMBER(2),                    -- 다인실: 가장 가까운 침대 번호
+  change_type  VARCHAR2(10) CHECK (change_type IN ('new','persist')),  -- API의 change
+  status       VARCHAR2(10) DEFAULT 'open' CHECK (status IN ('open','done','dismissed')),
+  snapshot     VARCHAR2(200)                 -- 대표 사진 경로
 );
 
 CREATE TABLE action_log (                    -- 조치 기록
@@ -48,6 +54,7 @@ CREATE TABLE event_clip (                    -- 위험 구간 녹화 (사람 가
   clip_id      NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   session_id   VARCHAR2(20) REFERENCES round_check(session_id),
   file_path    VARCHAR2(200),
+  trigger_type VARCHAR2(20) CHECK (trigger_type IN ('risk_confirmed','person_near')),
   created_at   DATE DEFAULT SYSDATE,
   expire_at    DATE                          -- 보관 기간 만료일
 );

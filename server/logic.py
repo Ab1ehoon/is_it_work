@@ -1,131 +1,104 @@
-"""점검 세션 로직: 침대 주변 판정, 연속 탐지 확인, 예외 목록, 링 버퍼 녹화."""
-import os
-import time
-from collections import deque
+"""판정 로직: 탐지 결과 → 변화 감지 → 알림 여부.
 
-import cv2
+Flask와 무관한 순수 파이썬이라, 서버(/api/frame)와 웹캠 스크립트가 같은 코드를 쓴다.
+사진끼리 비교하지 않고 '탐지된 클래스 목록'을 이전 점검과 비교한다.
+"""
+from dataclasses import dataclass
 
-from detector import BED_CLASS, HAZARD_CLASSES
-
-CONFIRM_HITS = 3        # 같은 위험이 연속 3번 탐지되면 인정 (1초 1장 기준 약 3초) → 팀에서 실험으로 조정
-MISS_TOLERANCE = 1      # 한 번 정도 놓쳐도 연속으로 봄 (탐지 깜빡임 대비)
-BED_MARGIN = 0.35       # 침대 박스를 가로·세로로 35% 넓힌 범위를 "침대 주변"으로 봄
-LOW_CONF = 0.5          # 이 미만이면 "확인 필요"
-BUFFER_SEC, AFTER_SEC = 5, 5
-CLIP_DIR = os.environ.get("CLIP_DIR", "clips")
+CONF_RISK = 0.5        # 이 이상이면 '위험(risk)', 미만이면 '확인 필요(check)'
+HOLD_FRAMES = 3        # 연속 N프레임(초당 1장이면 약 N초) 보여야 인정
+CALIB_FRAMES = 3       # 비교 기준(이전 점검)이 없으면 첫 N프레임을 기준 화면으로 사용
+REF_CLASSES = {"bed"}  # 판정 기준점: 알림 대상이 아님
+IGNORE = {"person"}    # 사람은 알림 대상이 아님 (녹화·가림용)
 
 
-def near_bed(box, bed):
-    bx1, by1, bx2, by2 = bed
-    mx, my = (bx2 - bx1) * BED_MARGIN, (by2 - by1) * BED_MARGIN
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return bx1 - mx <= cx <= bx2 + mx and by1 - my <= cy <= by2 + my
+@dataclass
+class Detection:
+    cls: str
+    conf: float
+    box: tuple  # (x1, y1, x2, y2)
+
+    @property
+    def center(self):
+        x1, y1, x2, y2 = self.box
+        return ((x1 + x2) / 2, (y1 + y2) / 2)
 
 
-def judge(dets, high_risk_room=False):
-    """탐지 결과 → 위험 항목 목록. 침대가 안 보이면 판정 보류(None)."""
-    beds = [d for d in dets if d.cls == BED_CLASS]
+def nearest_bed(det, beds):
+    """다인실: 위험물마다 가장 가까운 침대 번호(왼쪽부터 1, 2, …). 침대가 없으면 None."""
     if not beds:
         return None
-    bed = max(beds, key=lambda d: d.conf).box
-    items = []
-    for d in dets:
-        if d.cls not in HAZARD_CLASSES:
-            continue
-        if d.cls == "floor_obstacle" or near_bed(d.box, bed):
-            level = "위험" if d.conf >= LOW_CONF else "확인 필요"
-            if d.cls == "rail_down" and not high_risk_room:
-                level = "확인 필요"   # 레일 내림은 고위험 병실에서만 '위험'
-            items.append({"cls": d.cls, "level": level, "conf": round(d.conf, 3)})
-    return items
+    ordered = sorted(beds, key=lambda b: b.center[0])
+    cx, cy = det.center
+    dist = [(b.center[0] - cx) ** 2 + (b.center[1] - cy) ** 2 for b in ordered]
+    return dist.index(min(dist)) + 1
 
 
-def blur_people(frame, boxes, pad=0.15):
-    out = frame.copy()
-    h, w = out.shape[:2]
-    for x1, y1, x2, y2 in boxes:
-        px, py = (x2 - x1) * pad, (y2 - y1) * pad
-        x1, y1 = max(0, int(x1 - px)), max(0, int(y1 - py))
-        x2, y2 = min(w, int(x2 + px)), min(h, int(y2 + py))
-        if x2 > x1 and y2 > y1:
-            out[y1:y2, x1:x2] = cv2.GaussianBlur(out[y1:y2, x1:x2], (51, 51), 0)
-    return out
+class RoundJudge:
+    """점검 1회(병실 하나)의 판정 상태."""
 
+    def __init__(self, baseline=None, exceptions=(), watch=None):
+        self.baseline = set(baseline) if baseline is not None else None   # 이전 점검에서 있던 클래스
+        self.calibrating = baseline is None
+        self.calib_seen, self.calib_count = set(), 0
+        self.exceptions = set(exceptions)                                 # 확인·해제된 클래스
+        self.watch = set(watch) if watch else None                        # None이면 전부 감시
+        self.streak = {}       # cls -> 연속 탐지 프레임 수
+        self.confirmed = {}    # cls -> 인정된 항목
+        self.alerted = set()   # 이미 알린 클래스 (같은 위험은 한 번만)
+        self.frames = 0
 
-class Session:
-    def __init__(self, sid, room, exceptions, high_risk=False, fps=1):
-        self.sid, self.room, self.high_risk, self.fps = sid, room, high_risk, fps
-        self.exceptions = set(exceptions)          # 이전에 '확인·해제'된 항목은 알리지 않음
-        self.hits, self.miss = {}, {}               # 항목별 연속 탐지 수 / 놓친 수
-        self.confirmed = {}                          # 이번 점검에서 인정된 위험 {cls: item}
-        self.buffer = deque(maxlen=BUFFER_SEC * fps) # 링 버퍼: 최근 N초 프레임 (메모리에만)
-        self.clip, self.after_left = None, 0
-        self.clips = []
-        self.started = time.time()
-        self.best = (-1.0, None)                     # 가장 선명한 프레임 (재판정용)
+    def _watched(self, dets):
+        return [d for d in dets if d.cls not in REF_CLASSES | IGNORE
+                and (self.watch is None or d.cls in self.watch)]
 
-    def _sharpness(self, frame):
-        return cv2.Laplacian(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+    def step(self, dets):
+        self.frames += 1
+        beds = [d for d in dets if d.cls in REF_CLASSES]
+        watched = self._watched(dets)
+        out = {"bed_visible": bool(beds), "calibrating": False, "alert": False, "recording": False, "new": []}
 
-    def step(self, frame, detector):
-        s = self._sharpness(frame)
-        if s > self.best[0]:
-            self.best = (s, frame)
+        if self.calibrating:
+            self.calib_seen |= {d.cls for d in watched}
+            self.calib_count += 1
+            if self.calib_count >= CALIB_FRAMES:
+                self.baseline, self.calibrating = set(self.calib_seen), False
+            out["calibrating"] = True
+            return out
 
-        dets = detector.detect(frame)
-        items = judge(dets, self.high_risk)
-        new_alerts = []
-        seen = {i["cls"]: i for i in (items or []) if i["cls"] not in self.exceptions}
-        for cls in set(self.hits) | set(seen):
-            if cls in seen:
-                self.hits[cls] = self.hits.get(cls, 0) + 1
-                self.miss[cls] = 0
-                if self.hits[cls] == CONFIRM_HITS and cls not in self.confirmed:
-                    self.confirmed[cls] = seen[cls]
-                    new_alerts.append(seen[cls])
-            elif items is not None:            # 침대가 보이는데 이번엔 안 보임
-                self.miss[cls] = self.miss.get(cls, 0) + 1
-                if self.miss[cls] > MISS_TOLERANCE:
-                    self.hits[cls] = 0
+        present = {}
+        for d in watched:                       # 클래스마다 가장 확실한 탐지 하나
+            if d.cls not in present or d.conf > present[d.cls].conf:
+                present[d.cls] = d
+        for cls in self.streak:
+            if cls not in present:
+                self.streak[cls] = 0            # 끊기면 처음부터 다시 셈
 
-        self._record(frame, detector, trigger=bool(new_alerts))
-        self.buffer.append(frame)
-        return {"bed_visible": items is not None, "alert": bool(new_alerts), "new": new_alerts,
-                "dets": [d.to_dict() for d in dets]}
+        for cls, d in present.items():
+            self.streak[cls] = self.streak.get(cls, 0) + 1
+            if cls in self.exceptions or self.streak[cls] < HOLD_FRAMES:
+                continue
+            item = {"cls": cls, "bed_no": nearest_bed(d, beds),
+                    "level": "risk" if d.conf >= CONF_RISK else "check",
+                    "conf": round(d.conf, 2),
+                    "change": "persist" if cls in self.baseline else "new"}
+            prev = self.confirmed.get(cls)
+            if prev is None or item["conf"] > prev["conf"]:
+                self.confirmed[cls] = item
+            if item["change"] == "new" and cls not in self.alerted:
+                self.alerted.add(cls)
+                out["new"].append(item)
 
-    # ---- 링 버퍼 녹화 (추가 기능) ----
-    def _record(self, frame, detector, trigger):
-        if self.clip is not None:
-            self.clip.append(frame)
-            self.after_left -= 1
-            if self.after_left <= 0:
-                self._save_clip(detector)
-        elif trigger:
-            self.clip = list(self.buffer) + [frame]
-            self.after_left = AFTER_SEC * self.fps
+        out["alert"] = any(i["level"] == "risk" for i in out["new"])
+        out["recording"] = out["alert"]          # 녹화·사람 가림은 추가 기능 (김헌 담당)
+        return out
 
-    def _save_clip(self, detector):
-        frames, self.clip = self.clip, None
-        if not frames:
-            return
-        os.makedirs(CLIP_DIR, exist_ok=True)
-        path = os.path.join(CLIP_DIR, f"{self.sid}_{len(self.clips) + 1}.mp4")
-        h, w = frames[0].shape[:2]
-        vw = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), max(self.fps, 1), (w, h))
-        for f in frames:
-            vw.write(blur_people(f, detector.people(f)))   # 사람을 가린 뒤에만 저장
-        vw.release()
-        self.clips.append(path)
-
-    def finish(self, detector):
-        if self.clip is not None:
-            self._save_clip(detector)
-        self.buffer.clear()                         # 가리기 전 원본은 메모리에서 폐기
-        fallback = None
-        if not self.confirmed and self.best[1] is not None:
-            # 영상에서 아무것도 인정되지 않았으면 가장 선명한 프레임 1장으로 재판정
-            fallback = judge(detector.detect(self.best[1], track=False), self.high_risk)
-        self.best = (-1.0, None)
-        return {"room": self.room, "items": list(self.confirmed.values()),
-                "recheck": fallback, "clips": self.clips,
-                "duration_sec": round(time.time() - self.started)}
+    def summary(self):
+        items = list(self.confirmed.values())
+        new = [i for i in items if i["change"] == "new"]
+        return {"items": items,
+                "counts": {"risk": sum(i["level"] == "risk" for i in new),
+                           "check": sum(i["level"] == "check" for i in new),
+                           "normal": sum(i["change"] == "persist" for i in items)},
+                "classes": sorted({i["cls"] for i in items}),   # 다음 점검의 비교 기준
+                "rechecked": False}                              # 선명 프레임 재판정: 12/23 손선아
