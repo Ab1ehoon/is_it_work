@@ -1,104 +1,219 @@
-"""판정 로직: 탐지 결과 → 변화 감지 → 알림 여부.
+"""방치 판정 로직 (순수 함수, DB와 Flask에 의존하지 않는다). 담당: 손선아
 
-Flask와 무관한 순수 파이썬이라, 서버(/api/frame)와 웹캠 스크립트가 같은 코드를 쓴다.
-사진끼리 비교하지 않고 '탐지된 클래스 목록'을 이전 점검과 비교한다.
+규칙을 튜닝·교체해도 API 코드는 바뀌지 않도록 입출력을 고정했다.
+입력 좌표는 모두 같은 좌표계(픽셀)로 가정한다. 기준값(TUNING)은 환경 변수 AOD_*로 바꿀 수 있다.
 """
-from dataclasses import dataclass
-
-CONF_RISK = 0.5        # 이 이상이면 '위험(risk)', 미만이면 '확인 필요(check)'
-HOLD_FRAMES = 3        # 연속 N프레임(초당 1장이면 약 N초) 보여야 인정
-CALIB_FRAMES = 3       # 비교 기준(이전 점검)이 없으면 첫 N프레임을 기준 화면으로 사용
-REF_CLASSES = {"bed"}  # 판정 기준점: 알림 대상이 아님
-IGNORE = {"person"}    # 사람은 알림 대상이 아님 (녹화·가림용)
+import os
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 
-@dataclass
-class Detection:
-    cls: str
-    conf: float
-    box: tuple  # (x1, y1, x2, y2)
-
-    @property
-    def center(self):
-        x1, y1, x2, y2 = self.box
-        return ((x1 + x2) / 2, (y1 + y2) / 2)
+def _f(name, default):
+    return float(os.environ.get(name, default))
 
 
-def nearest_bed(det, beds):
-    """다인실: 위험물마다 가장 가까운 침대 번호(왼쪽부터 1, 2, …). 침대가 없으면 None."""
-    if not beds:
-        return None
-    ordered = sorted(beds, key=lambda b: b.center[0])
-    cx, cy = det.center
-    dist = [(b.center[0] - cx) ** 2 + (b.center[1] - cy) ** 2 for b in ordered]
-    return dist.index(min(dist)) + 1
+# 기준값. 근거가 있는 값이 아니라 시험으로 정할 설정값이다.
+TUNING = SimpleNamespace(
+    # 가림(occlusion) 대응: 탐지가 이 시간(초) 끊겨도 체류 타이머를 유지한다.
+    OCCLUSION_GRACE_SEC=_f("AOD_OCCLUSION_GRACE_SEC", 3),
+    # '위치 변화 없음' 판정: 박스 중심이 (박스 긴 변 x 이 값) 이상 움직이면 타이머를 다시 시작한다.
+    MOVE_RATIO=_f("AOD_MOVE_RATIO", 0.5),
+    # 위험 단계: 체류 시간이 유예 시간의 이 배수 이상이면 DANGER
+    DANGER_MULTIPLIER=_f("AOD_DANGER_MULTIPLIER", 2),
+    # 조합 규칙: 두 박스의 확장 영역이 겹치면 '함께 있음'으로 본다 (박스 긴 변 x 이 값)
+    COMBO_MARGIN_RATIO=_f("AOD_COMBO_MARGIN_RATIO", 0.3),
+    # 알림 확인이 없으면 이 시간(분) 뒤 다음 담당자에게 넘긴다.
+    ESCALATION_MINUTES=_f("AOD_ESCALATION_MINUTES", 5),
+    # 조치 확인 후에도 물체가 남아 있으면 이 시간(초) 뒤 재알림
+    REALERT_SEC=_f("AOD_REALERT_SEC", 60),
+)
 
 
-class RoundJudge:
-    """점검 1회(병실 하나)의 판정 상태."""
+def parse_ts(value):
+    """ISO 문자열, 에폭 초(숫자), None을 datetime(naive, 로컬)으로 바꾼다."""
+    if value is None:
+        return datetime.now()
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value)
+    return datetime.fromisoformat(str(value))
 
-    def __init__(self, baseline=None, exceptions=(), watch=None):
-        self.baseline = set(baseline) if baseline is not None else None   # 이전 점검에서 있던 클래스
-        self.calibrating = baseline is None
-        self.calib_seen, self.calib_count = set(), 0
-        self.exceptions = set(exceptions)                                 # 확인·해제된 클래스
-        self.watch = set(watch) if watch else None                        # None이면 전부 감시
-        self.streak = {}       # cls -> 연속 탐지 프레임 수
-        self.confirmed = {}    # cls -> 인정된 항목
-        self.alerted = set()   # 이미 알린 클래스 (같은 위험은 한 번만)
-        self.frames = 0
 
-    def _watched(self, dets):
-        return [d for d in dets if d.cls not in REF_CLASSES | IGNORE
-                and (self.watch is None or d.cls in self.watch)]
+def hhmm_to_min(s):
+    h, m = s.split(":")
+    return int(h) * 60 + int(m)
 
-    def step(self, dets):
-        self.frames += 1
-        beds = [d for d in dets if d.cls in REF_CLASSES]
-        watched = self._watched(dets)
-        out = {"bed_visible": bool(beds), "calibrating": False, "alert": False, "recording": False, "new": []}
 
-        if self.calibrating:
-            self.calib_seen |= {d.cls for d in watched}
-            self.calib_count += 1
-            if self.calib_count >= CALIB_FRAMES:
-                self.baseline, self.calibrating = set(self.calib_seen), False
-            out["calibrating"] = True
-            return out
+def in_window(ts, start, end):
+    """시작이 종료보다 늦으면(예: 22:00~06:00) 다음 날로 넘어가는 시간대로 본다."""
+    now = ts.hour * 60 + ts.minute
+    s, e = hhmm_to_min(start), hhmm_to_min(end)
+    if s == e:
+        return True
+    return s <= now < e if s < e else (now >= s or now < e)
 
-        present = {}
-        for d in watched:                       # 클래스마다 가장 확실한 탐지 하나
-            if d.cls not in present or d.conf > present[d.cls].conf:
-                present[d.cls] = d
-        for cls in self.streak:
-            if cls not in present:
-                self.streak[cls] = 0            # 끊기면 처음부터 다시 셈
 
-        for cls, d in present.items():
-            self.streak[cls] = self.streak.get(cls, 0) + 1
-            if cls in self.exceptions or self.streak[cls] < HOLD_FRAMES:
+def active_grace(schedules, ts):
+    """ts에 적용되는 설정이 있으면 유예 시간(초), 없으면 None(감시 안 함)."""
+    best = None
+    for sc in schedules:
+        if sc.get("USE_YN", "Y") == "Y" and in_window(ts, sc["START_TIME"], sc["END_TIME"]):
+            g = sc["GRACE_SEC"]
+            best = g if best is None else min(best, g)
+    return best
+
+
+def point_in_polygon(pt, poly):
+    x, y = pt
+    inside = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def foot_point(bbox):
+    x1, y1, x2, y2 = bbox
+    return ((x1 + x2) / 2, y2)
+
+
+def center(bbox):
+    x1, y1, x2, y2 = bbox
+    return ((x1 + x2) / 2, (y1 + y2) / 2)
+
+
+def long_side(bbox):
+    x1, y1, x2, y2 = bbox
+    return max(x2 - x1, y2 - y1, 1e-9)
+
+
+def near(a, b, margin_ratio):
+    """b 박스를 margin만큼 키웠을 때 a와 겹치는지."""
+    m = margin_ratio * long_side(b)
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b[0] - m, b[1] - m, b[2] + m, b[3] + m
+    return ax1 < bx2 and ax2 > bx1 and ay1 < by2 and ay2 > by1
+
+
+def priority_of(level, zone_type):
+    """우선순위 1(높음)~3(낮음). 가중치는 근거 없는 설정값이다."""
+    p = 1 if level == "DANGER" else 2
+    if zone_type == "비상구":
+        p = max(1, p - 1)
+    return p
+
+
+def level_of(dwell_sec, grace, danger_multiplier):
+    if dwell_sec >= grace * danger_multiplier:
+        return "DANGER"
+    if dwell_sec >= grace:
+        return "CHECK"
+    return None  # 정상: 저장하지 않는다
+
+
+def reason_text(class_name, zone_name, dwell_sec, grace, level):
+    return (f"{zone_name}에서 {class_name}이(가) 위치 변화 없이 {int(dwell_sec)}초 머묾 "
+            f"(유예 {int(grace)}초, 판정 {level})")
+
+
+class SessionState:
+    """세션별 추적 상태. 서버를 재시작하면 사라진다."""
+
+    def __init__(self, camera_id):
+        self.camera_id = camera_id
+        # (track_id, zone_id) -> dict(first, last, anchor, class_id, bbox, conf, event_id)
+        self.dwell = {}
+
+
+def evaluate(state, detections, ts, zones, classes, rules, cfg):
+    """한 프레임을 평가한다.
+
+    zones:   [{ZONE_ID, ZONE_NAME, ZONE_TYPE, polygon(list), schedules(list)}]
+    classes: {class_id: {CLASS_NAME, IN_USE_YN}}
+    rules:   [(class_id_a, class_id_b)]  (사용 중인 규칙만)
+    detections: [{class_id, track_id, bbox[x1,y1,x2,y2], conf}]
+    반환: dict(
+        new_events=[...],      # 새로 방치 판정된 것
+        level_ups=[...],       # CHECK -> DANGER
+        gone=[...],            # 사라져서 종료할 이벤트 id
+        still_present=[...],   # 아직 남아 있는 이벤트 id (재알림 판단용)
+    )
+    """
+    out = {"new_events": [], "level_ups": [], "gone": [], "still_present": []}
+    rule_set = {frozenset(r) for r in rules}
+
+    # 1) 사용 중 클래스 / 조합 규칙으로 제외
+    candidates = []
+    for d in detections:
+        c = classes.get(d["class_id"])
+        if c is None or c["IN_USE_YN"] == "Y":
+            continue
+        skip = False
+        for o in detections:
+            if o is d:
                 continue
-            item = {"cls": cls, "bed_no": nearest_bed(d, beds),
-                    "level": "risk" if d.conf >= CONF_RISK else "check",
-                    "conf": round(d.conf, 2),
-                    "change": "persist" if cls in self.baseline else "new"}
-            prev = self.confirmed.get(cls)
-            if prev is None or item["conf"] > prev["conf"]:
-                self.confirmed[cls] = item
-            if item["change"] == "new" and cls not in self.alerted:
-                self.alerted.add(cls)
-                out["new"].append(item)
+            if frozenset((d["class_id"], o["class_id"])) in rule_set and (
+                    near(d["bbox"], o["bbox"], cfg.COMBO_MARGIN_RATIO)):
+                skip = True
+                break
+        if not skip:
+            candidates.append(d)
 
-        out["alert"] = any(i["level"] == "risk" for i in out["new"])
-        out["recording"] = out["alert"]          # 녹화·사람 가림은 추가 기능 (김헌 담당)
-        return out
+    # 2) 구역·시간대 적용, 체류 시간 갱신
+    seen = set()
+    for d in candidates:
+        fp = foot_point(d["bbox"])
+        for z in zones:
+            grace = active_grace(z["schedules"], ts)
+            if grace is None or not point_in_polygon(fp, z["polygon"]):
+                continue
+            key = (d.get("track_id"), z["ZONE_ID"])
+            if key[0] is None:
+                continue
+            seen.add(key)
+            st = state.dwell.get(key)
+            cen = center(d["bbox"])
+            if st is not None:
+                moved = ((cen[0] - st["anchor"][0]) ** 2 + (cen[1] - st["anchor"][1]) ** 2) ** 0.5
+                if moved > cfg.MOVE_RATIO * long_side(d["bbox"]):
+                    # 움직였다: 타이머 재시작. 열린 이벤트가 있으면 사라진 것으로 본다.
+                    if st.get("event_id"):
+                        out["gone"].append(st["event_id"])
+                    st = None
+            if st is None:
+                st = {"first": ts, "anchor": cen, "event_id": None}
+                state.dwell[key] = st
+            st.update(last=ts, class_id=d["class_id"], bbox=d["bbox"], conf=d.get("conf"),
+                      zone=z, grace=grace)
+            dwell = (ts - st["first"]).total_seconds()
+            lv = level_of(dwell, grace, cfg.DANGER_MULTIPLIER)
+            if lv is None:
+                continue
+            cname = classes[d["class_id"]]["CLASS_NAME"]
+            info = dict(key=key, zone_id=z["ZONE_ID"], zone_type=z.get("ZONE_TYPE"),
+                        class_id=d["class_id"], track_id=d["track_id"], first_seen=st["first"],
+                        dwell_sec=int(dwell), level=lv, bbox=d["bbox"], conf=d.get("conf"),
+                        reason=reason_text(cname, z["ZONE_NAME"], dwell, grace, lv))
+            if st["event_id"] is None:
+                out["new_events"].append(info)
+            else:
+                out["still_present"].append(st["event_id"])
+                if st.get("level") == "CHECK" and lv == "DANGER":
+                    info["event_id"] = st["event_id"]
+                    out["level_ups"].append(info)
+            st["level"] = lv
 
-    def summary(self):
-        items = list(self.confirmed.values())
-        new = [i for i in items if i["change"] == "new"]
-        return {"items": items,
-                "counts": {"risk": sum(i["level"] == "risk" for i in new),
-                           "check": sum(i["level"] == "check" for i in new),
-                           "normal": sum(i["change"] == "persist" for i in items)},
-                "classes": sorted({i["cls"] for i in items}),   # 다음 점검의 비교 기준
-                "rechecked": False}                              # 선명 프레임 재판정: 12/23 손선아
+    # 3) 가림 유예: 오래 안 보이면 항목 삭제, 열린 이벤트는 종료 대상
+    for key in list(state.dwell):
+        if key in seen:
+            continue
+        st = state.dwell[key]
+        if (ts - st["last"]).total_seconds() > cfg.OCCLUSION_GRACE_SEC:
+            if st.get("event_id"):
+                out["gone"].append(st["event_id"])
+            del state.dwell[key]
+    return out

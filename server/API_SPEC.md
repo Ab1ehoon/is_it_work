@@ -3,13 +3,14 @@
 기본 주소 `http://localhost:5000/api` (`python app.py`로 실행). 요청·응답은 JSON(UTF-8). 인증 없음(로그인은 범위 외).
 오류는 항상 `{"error": {"code": "...", "message": "..."}}` 형식이며 HTTP 상태 코드 400(입력 오류), 404(없음), 409(상태 충돌), 501(미구현 환경)을 쓴다.
 시각은 ISO 8601 문자열(`2026-12-20T23:00:00`). 좌표는 영상 프레임의 픽셀 좌표이며 구역 polygon과 탐지 bbox는 같은 좌표계여야 한다.
+**프레임 해상도는 하나로 고정한다.** 구역 polygon을 그릴 때의 영상 크기와 `/frame`으로 보내는 프레임(또는 탐지 bbox)의 크기가 다르면 구역 판정이 어긋난다. 예: 가로 1280px로 줄인 영상 기준으로 구역을 저장하고, 같은 크기로 프레임을 보낸다.
 `ts`는 선택값이다. 생략하면 서버 현재 시각을 쓰고, 녹화 영상을 재생해 시험할 때는 영상 시각을 넣는다.
 
 ## 화면(김나라)이 쓰는 API
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | /aod/health | 서버 상태(모델 연결 여부 `detector_ready` 포함). `/health`는 기존 웹캠 점검 모드용이라 `{"ok": true}`만 돌려준다 |
+| GET | /health | 서버 상태 |
 | GET/POST | /cameras | 카메라 목록 / 등록 `{camera_name, location?, source_type: FILE\|STREAM, source_url}` |
 | GET | /zones?camera_id= | 구역 목록(좌표·야간 설정 포함) |
 | POST | /zones | 구역 추가 `{camera_id, zone_name, zone_type?, polygon: [[x,y],...]}` (꼭짓점 3개 이상) |
@@ -30,7 +31,7 @@
 ## 영상 처리(김상훈·손선아·김헌)
 
 1. `POST /session` `{camera_id}` → `{session_id}`. 영상 하나(또는 카메라 하나)당 세션 하나.
-2. `POST /frame`. 프레임마다 호출한다. 두 가지 입력 중 하나를 쓴다. (기존 웹캠 점검 모드의 `/frame`과 같은 경로다: JSON 본문 또는 multipart의 `image` 필드는 이 API, multipart의 `frame` 필드는 기존 모드로 간다)
+2. `POST /frame`. 프레임마다 호출한다. 두 가지 입력 중 하나를 쓴다.
    - JSON: `{session_id, ts?, detections: [{class_id | class_name, track_id, bbox:[x1,y1,x2,y2], conf?}]}` — 탐지를 클라이언트(Colab, 별도 스크립트)가 했을 때, 또는 화면 개발용 가짜 데이터.
    - multipart: `image`(파일), `session_id`, `ts?` — 서버가 YOLO로 탐지·추적. `AOD_MODEL_PATH`에 가중치가 있어야 하며 없으면 501.
    - 응답: `{detections, new_events[], level_ups[], auto_closed[], realerts[], escalated_alerts[], warning}`

@@ -1,37 +1,30 @@
-"""객체탐지. 기본은 YOLO26s, 시험용으로 가짜 탐지기(SAFEWARD_FAKE=1)를 쓸 수 있다."""
-import os
-from pathlib import Path
+"""YOLO 탐지·추적 래퍼. 담당: 손선아
 
-from logic import Detection
+가중치(AOD_MODEL_PATH)가 있을 때만 이미지 입력을 지원한다. 가중치의 클래스 이름은 TB_OBJ_CLASS.CLASS_NAME과
+같아야 하고, COCO 모델(yolo26s.pt)로 시험할 때는 app.py의 LABEL_MAP으로 대응시킨다.
 
-
-class YoloDetector:
-    def __init__(self, name):
-        from ultralytics import YOLO
-        root = Path(__file__).resolve().parent.parent          # 저장소 루트의 yolo26s.pt를 먼저 찾음
-        path = root / name if (root / name).exists() else name  # 없으면 Ultralytics가 내려받음
-        self.model = YOLO(str(path))
-
-    def __call__(self, img):
-        r = self.model(img, verbose=False)[0]
-        names = r.names
-        return [Detection(names[int(c)], float(p), tuple(b))
-                for b, c, p in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist())]
+주의: 추적기 상태가 서버에 하나뿐이라 카메라·세션이 여러 개면 track_id가 섞인다(영상 1개 시연은 문제없음).
+"""
 
 
-class FakeDetector:
-    """YOLO 없이 API를 시험할 때 쓴다. script에 프레임별 탐지 결과를 넣거나, 기본 시나리오를 쓴다."""
+class Detector:
+    def __init__(self, model_path, class_name_to_id, label_map=None):
+        from ultralytics import YOLO  # 지연 import
+        self.model = YOLO(model_path)
+        self.name_to_id = class_name_to_id
+        self.label_map = label_map or {}   # 모델 라벨 → TB_OBJ_CLASS.CLASS_NAME (COCO 모델로 시험할 때)
 
-    def __init__(self, script=None):
-        self.script = list(script or [])
-
-    def __call__(self, img):
-        if self.script:
-            return self.script.pop(0)
-        return [Detection("scissors", 0.8, (100, 100, 160, 200))]   # 기본: 가위가 계속 보임
-
-
-def make_detector():
-    if os.getenv("SAFEWARD_FAKE") == "1":
-        return FakeDetector()
-    return YoloDetector(os.getenv("SAFEWARD_MODEL", "yolo26s.pt"))
+    def track(self, image_bgr):
+        res = self.model.track(image_bgr, persist=True, verbose=False)[0]
+        out = []
+        if res.boxes is None:
+            return out
+        for b in res.boxes:
+            name = res.names[int(b.cls)]
+            cid = self.name_to_id.get(self.label_map.get(name, name))
+            if cid is None:
+                continue
+            tid = int(b.id) if b.id is not None else None
+            out.append({"class_id": cid, "track_id": tid, "bbox": [float(v) for v in b.xyxy[0]],
+                        "conf": float(b.conf)})
+        return out
