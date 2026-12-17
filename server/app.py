@@ -5,6 +5,7 @@ YOLO 없이 시험: SAFEWARD_FAKE=1 로 실행
 """
 import os
 import uuid
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -12,12 +13,23 @@ from flask import Flask, jsonify, render_template, request
 
 import store
 from detector import make_detector
+from aod_api.app import register as register_aod   # 방치 물체 감지(CCTV) API
 from logic import RoundJudge
 
 app = Flask(__name__)
 detector = make_detector()
 WATCH = {c.strip() for c in os.getenv("SAFEWARD_WATCH", "").split(",") if c.strip()} or None
-SESSIONS = {}   # session_id -> {"room_no", "user_id", "judge"}
+SESSIONS = {}   # session_id -> {"room_no", "user_id", "judge"}   (기존 웹캠 점검 모드)
+
+# 방치 물체 감지 API(카메라·구역·시간대·이벤트·알림·조치). 경로는 API_SPEC.md 참고.
+# /api/frame은 기존 웹캠 점검 모드와 같은 경로를 나눠 쓴다(아래 frame()에서 구분).
+_ROOT = Path(__file__).resolve().parent.parent
+_model = os.getenv("AOD_MODEL_PATH") or (
+    str(_ROOT / "yolo26s.pt") if os.getenv("SAFEWARD_FAKE") != "1" and (_ROOT / "yolo26s.pt").exists() else "")
+aod = register_aod(
+    app,
+    {"MODEL_PATH": _model, "DB_PATH": os.getenv("AOD_DB_PATH", str(Path(__file__).resolve().parent / "aod.db"))},
+    mount_frame=False, health_path="/api/aod/health")
 
 
 def err(status, code, message):
@@ -69,6 +81,10 @@ def session_start():
 
 @app.post("/api/frame")
 def frame():
+    # 방치 물체 감지: JSON(session_id, detections) 또는 multipart의 image 필드 → aod.frame()
+    # 기존 웹캠 점검 모드: multipart의 frame 필드
+    if request.is_json or request.files.get("image") is not None:
+        return aod.frame()
     s = SESSIONS.get(request.form.get("session_id", ""))
     if s is None:
         return err(404, "SESSION_NOT_FOUND", "없거나 이미 끝난 점검입니다")
