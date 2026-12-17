@@ -131,6 +131,10 @@ def create_app(config=None, repo_factory=None):
     def index():  # 개발용 확인 화면(읽기 전용). 실제 화면은 김나라가 이 자리를 교체한다.
         return render_template("index.html")
 
+    @app.get("/test")
+    def test_page():  # 개발용: 웹캠·영상 파일 프레임을 /api/frame에 보내 판정을 확인하는 화면
+        return render_template("test.html")
+
     @app.get("/api/health")
     def health():
         return jsonify(status="ok", time=datetime.now().isoformat(timespec="seconds"),

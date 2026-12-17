@@ -185,3 +185,9 @@ def test_legacy_webcam_routes_are_gone(ctx):
     c, sid, zone = ctx
     assert c.get("/api/rooms").status_code in (404, 405)
     assert c.post("/api/session/start", json={}).status_code in (404, 405)
+
+
+def test_dev_test_page_served(ctx):
+    c, sid, zone = ctx
+    html = c.get("/test").get_data(as_text=True)
+    assert "방치 감지 시험 화면" in html and "/api/frame" in html

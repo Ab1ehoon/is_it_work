@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방치 감지 시험 화면 (개발용)</title>
+<style>
+  body{font-family:system-ui,'Malgun Gothic',sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#12303A;background:#F5F6F2}
+  h1{font-size:21px} h2{font-size:16px;margin:22px 0 8px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  label{font-size:14px} input[type=text],input[type=number],select{padding:6px;font-size:14px;width:90px}
+  button{padding:9px 16px;border:0;border-radius:8px;background:#12303A;color:#fff;font-size:14px;cursor:pointer}
+  button.stop{background:#C2410C} button:disabled{opacity:.4;cursor:default}
+  .stage{position:relative;width:640px;max-width:100%;background:#000;border-radius:8px;overflow:hidden}
+  video{display:block;width:640px;max-width:100%} canvas#ov{position:absolute;left:0;top:0;pointer-events:none}
+  #status{padding:10px;border-radius:8px;background:#E6ECEA;min-height:20px;font-size:14px}
+  #warn{display:none;padding:12px;border-radius:8px;background:#FBE3D8;color:#9A3412;font-weight:700;margin-top:8px}
+  table{border-collapse:collapse;width:100%;background:#fff} td,th{border-bottom:1px solid #C9D3D1;padding:7px;text-align:left;font-size:13px}
+  .DANGER{color:#9A3412;font-weight:700} .CHECK{color:#7A5A00;font-weight:700} .muted{color:#6b7f84;font-size:13px}
+</style>
+</head>
+<body>
+<h1>방치 감지 시험 화면 <span class="muted">(개발용 · 서비스 화면이 아님)</span></h1>
+<p class="muted">웹캠이나 영상 파일의 프레임을 <code>/api/frame</code>에 보내 방치 판정을 확인합니다. 모델이 COCO(yolo26s.pt)면 의자·가방·침대만 잡힙니다.
+시험용 구역(화면 전체)과 야간 시간대(22:00~06:00)를 자동으로 만들고, 서버 시각이 아니라 아래 <b>가상 시작 시각</b>부터 흐르는 시각을 보냅니다.</p>
+
+<div class="row">
+  <label>입력
+    <select id="src"><option value="cam">웹캠</option><option value="file">영상 파일</option></select></label>
+  <input type="file" id="file" accept="video/*" style="display:none">
+  <label>가상 시작 시각 <input type="text" id="t0" value="23:00:00"></label>
+  <label>유예 시간(초) <input type="number" id="grace" value="10" min="1"></label>
+  <label>전송 간격(초) <input type="number" id="every" value="1" min="0.2" step="0.2"></label>
+  <button id="start">시작</button><button id="stop" class="stop" disabled>종료</button>
+</div>
+
+<div class="stage"><video id="v" autoplay muted playsinline loop></video><canvas id="ov"></canvas></div>
+<canvas id="cv" style="display:none"></canvas>
+<p id="status">시작을 누르세요.</p>
+<div id="warn"></div>
+
+<h2>방치 이벤트</h2>
+<table><thead><tr><th>ID</th><th>구역</th><th>물체</th><th>단계</th><th>체류(초)</th><th>상태</th></tr></thead><tbody id="ev"></tbody></table>
+
+<script>
+const $ = id => document.getElementById(id);
+const W = 640;                       // 서버로 보내는 프레임 너비(고정). 구역 좌표도 이 크기 기준으로 만든다.
+let sid = null, timer = null, stream = null, busy = false, names = {}, t0ms = 0, started = 0, cam = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let j = {}; try { j = text ? JSON.parse(text) : {}; } catch (e) {}
+  if (!r.ok) throw new Error((j.error && j.error.message) || (path + ' ' + r.status));
+  return j;
+}
+const json = (method, path, data) => api(path, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+const pad = n => String(n).padStart(2, '0');
+function iso(ms) { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+function baseMs() {
+  const m = $('t0').value.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) throw new Error('가상 시작 시각은 HH:MM:SS 형식이어야 합니다.');
+  const d = new Date(); d.setHours(+m[1], +m[2], +(m[3] || 0), 0); return d.getTime();
+}
+$('src').onchange = () => { $('file').style.display = $('src').value === 'file' ? '' : 'none'; };
+
+async function setup(h) {
+  const cams = (await api('/api/cameras')).cameras;
+  cam = cams.find(c => c.CAMERA_NAME === '개발용 시험');
+  const camId = cam ? cam.CAMERA_ID : (await json('POST', '/api/cameras', {camera_name: '개발용 시험', source_type: 'STREAM', source_url: 'dev-test'})).camera_id;
+  const poly = [[0, 0], [W, 0], [W, h], [0, h]];
+  const zones = (await api('/api/zones?camera_id=' + camId)).zones;
+  let z = zones.find(x => x.ZONE_NAME === '전체 화면');
+  const zid = z ? z.ZONE_ID : (await json('POST', '/api/zones', {camera_id: camId, zone_name: '전체 화면', zone_type: '복도', polygon: poly})).zone_id;
+  if (z) await json('PUT', '/api/zones/' + zid, {zone_name: '전체 화면', zone_type: '복도', polygon: poly});   // 해상도가 바뀌었을 수 있어 갱신
+  await json('PUT', `/api/zones/${zid}/schedules`, {schedules: [{start_time: '22:00', end_time: '06:00', grace_sec: Math.max(1, parseInt($('grace').value) || 10)}]});
+  if (!(await api('/api/staff')).staff.length) await json('POST', '/api/staff', {staff_name: 'test-staff', staff_role: 'CAREGIVER', escalation_order: 1});
+  return camId;
+}
+
+async function start() {
+  try {
+    t0ms = baseMs();
+    const v = $('v');
+    if ($('src').value === 'cam') {
+      stream = await navigator.mediaDevices.getUserMedia({video: true, audio: false});
+      v.srcObject = stream;
+    } else {
+      const f = $('file').files[0]; if (!f) throw new Error('영상 파일을 고르세요.');
+      v.srcObject = null; v.src = URL.createObjectURL(f);
+    }
+    await v.play();
+    await new Promise(r => v.videoWidth ? r() : (v.onloadedmetadata = r));
+    const h = Math.round(W * v.videoHeight / v.videoWidth);
+    names = Object.fromEntries((await api('/api/classes')).classes.map(c => [c.CLASS_ID, c.CLASS_NAME]));
+    const camId = await setup(h);
+    sid = (await json('POST', '/api/session', {camera_id: camId})).session_id;
+    $('cv').width = W; $('cv').height = h; $('ov').width = Math.min(W, v.clientWidth) ; $('ov').height = $('ov').width * h / W;
+    started = Date.now(); $('start').disabled = true; $('stop').disabled = false;
+    $('status').textContent = '실행 중 · 프레임 ' + W + '×' + h + ' · 세션 ' + sid.slice(0, 8);
+    timer = setInterval(tick, Math.max(200, (parseFloat($('every').value) || 1) * 1000));
+  } catch (e) { $('status').textContent = '시작 실패: ' + e.message; stopStream(); }
+}
+
+async function tick() {
+  if (busy || !sid) return; busy = true;
+  try {
+    const v = $('v'), c = $('cv');
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+    const fd = new FormData();
+    fd.append('image', blob, 'f.jpg'); fd.append('session_id', sid);
+    fd.append('ts', iso(t0ms + (Date.now() - started)));            // 가상 시각 = 가상 시작 시각 + 경과 시간
+    const r = await api('/api/frame', {method: 'POST', body: fd});
+    draw(r.detection_list || []);
+    const msgs = [];
+    if (r.new_events.length) msgs.push('새 이벤트 ' + r.new_events.length + '건');
+    if (r.level_ups.length) msgs.push('위험 단계 상승 ' + r.level_ups.length + '건');
+    if (r.auto_closed.length) msgs.push('자동 종결 ' + r.auto_closed.length + '건');
+    $('status').textContent = `${iso(t0ms + (Date.now() - started)).slice(11)} · 탐지 ${r.detections}개` + (msgs.length ? ' · ' + msgs.join(', ') : '');
+    $('warn').style.display = r.warning ? 'block' : 'none'; $('warn').textContent = r.warning || '';
+    await events();
+  } catch (e) { $('status').textContent = '오류: ' + e.message; }
+  busy = false;
+}
+
+function draw(list) {
+  const o = $('ov'), g = o.getContext('2d'), s = o.width / W;
+  g.clearRect(0, 0, o.width, o.height); g.lineWidth = 2; g.font = '13px sans-serif';
+  for (const d of list) {
+    const [x1, y1, x2, y2] = d.bbox.map(n => n * s);
+    g.strokeStyle = '#22c55e'; g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    const label = `${names[d.class_id] || d.class_id} #${d.track_id ?? '-'} ${d.conf.toFixed(2)}`;
+    g.fillStyle = '#22c55e'; g.fillRect(x1, y1 - 16, g.measureText(label).width + 6, 16);
+    g.fillStyle = '#000'; g.fillText(label, x1 + 3, y1 - 4);
+  }
+}
+
+async function events() {
+  const ev = (await api('/api/events?limit=10')).events;
+  $('ev').innerHTML = ev.length ? ev.map(e => `<tr><td>${e.EVENT_ID}</td><td>${e.ZONE_NAME}</td><td>${e.CLASS_NAME}</td>
+    <td class="${e.LEVEL_CD}">${e.LEVEL_CD}</td><td>${Math.round(e.DWELL_SEC)}</td><td>${e.STATUS}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">아직 이벤트가 없습니다</td></tr>';
+}
+
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('v').srcObject = null; }
+async function stop() {
+  clearInterval(timer); timer = null;
+  if (sid) { try { await api('/api/session/' + sid, {method: 'DELETE'}); } catch (e) {} sid = null; }
+  stopStream(); $('start').disabled = false; $('stop').disabled = true; $('status').textContent = '종료했습니다.';
+}
+$('start').onclick = start; $('stop').onclick = stop;
+events().catch(() => {});
+</script>
+</body>
+</html>

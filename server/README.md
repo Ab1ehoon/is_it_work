@@ -11,6 +11,9 @@ python app.py
 ```
 
 - 브라우저에서 http://localhost:5000 → 개발용 확인 화면(이벤트·알림 목록), http://localhost:5000/api/health → 상태
+- http://localhost:5000/test → **웹캠·영상 파일 시험 화면**(개발용). 프레임을 `/api/frame`에 보내 방치 판정을 확인한다.
+  시험용 구역(화면 전체)·야간 시간대(22:00~06:00)를 자동으로 만들고, 서버 시각 대신 '가상 시작 시각'부터 흐르는 시각을 보낸다.
+  웹캠은 `localhost`에서만 허용된다. 서비스 입력은 CCTV이며, 웹캠은 개발 중 확인용이다.
 - 다른 PC에서 접속하려면 `AOD_HOST=0.0.0.0 python app.py` (인증이 없으니 공용 네트워크에서는 쓰지 말 것)
 - 처음 이미지를 보낼 때 YOLO 모델을 불러오느라 몇 초 걸린다. 저장소 루트의 `yolo26s.pt`가 있으면 자동으로 쓴다.
 
@@ -24,6 +27,7 @@ python app.py
 | `store.py` | 저장소(지금은 SQLite → Oracle로 교체) | 김헌 |
 | `schema.sql` | Oracle 테이블 생성 스크립트(초안) | 김헌 |
 | `templates/index.html` | 개발용 확인 화면(읽기 전용) | 김나라가 실제 화면으로 교체 |
+| `templates/test.html` | 웹캠·영상 파일 시험 화면(`/test`, 개발용) | |
 | `test_api.py` | 자동 테스트 | |
 
 ## 시험
