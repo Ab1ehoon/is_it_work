@@ -1,0 +1,33 @@
+-- 초기 데이터 입력 스크립트
+-- 담당: 김헌
+-- 실행 순서: schema.sql 실행 후 seed.sql 실행
+
+-- 1. 물체 클래스 초기 데이터 (6건)
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (1, '휠체어(탑승)', 'Y');
+
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (2, '휠체어(빈)', 'N');
+
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (3, '수액걸이', 'N');
+
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (4, '병상(이동침대)', 'N');
+
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (5, '의자', 'N');
+
+INSERT INTO TB_OBJ_CLASS (CLASS_ID, CLASS_NAME, IN_USE_YN)
+VALUES (6, '가방', 'N');
+
+
+-- 2. 물체 조합 규칙 초기 데이터 (2건)
+INSERT INTO TB_COMBO_RULE (CLASS_ID_A, CLASS_ID_B, DESCRIPTION)
+VALUES (3, 4, '수액걸이 + 병상: 이동 중');
+
+INSERT INTO TB_COMBO_RULE (CLASS_ID_A, CLASS_ID_B, DESCRIPTION)
+VALUES (3, 1, '수액걸이 + 휠체어(탑승): 이동 중');
+
+
+COMMIT;
