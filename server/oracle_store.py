@@ -408,7 +408,7 @@ class OracleRepo:
         )
 
     def update_event_level(self, eid, level, dwell, reason):
-        return self.run(
+        self.run(
             "UPDATE TB_EVENT "
             "SET LEVEL_CD=?,DWELL_SEC=?,REASON=? "
             "WHERE EVENT_ID=?",
@@ -475,7 +475,7 @@ class OracleRepo:
     def set_event_status(
         self, eid, status, closed_at=None, close_type=None
     ):
-        return self.run(
+        self.run(
             "UPDATE TB_EVENT "
             "SET STATUS=?,"
             "CLOSED_AT=COALESCE(?,CLOSED_AT),"
@@ -565,7 +565,7 @@ class OracleRepo:
         )
 
     def mark_event_alerts_read(self, eid, at):
-        return self.run(
+        self.run(
             "UPDATE TB_ALERT "
             "SET READ_AT=COALESCE(READ_AT,?) "
             "WHERE EVENT_ID=?",
@@ -573,7 +573,7 @@ class OracleRepo:
         )
 
     def set_event_alert_priority(self, eid, priority):
-        return self.run(
+        self.run(
             "UPDATE TB_ALERT SET PRIORITY=? WHERE EVENT_ID=?",
             (priority, eid)
         )
