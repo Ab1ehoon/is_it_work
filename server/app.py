@@ -134,11 +134,27 @@ def create_app(config=None, repo_factory=None):
     @app.get("/test")
     def test_page():  # 개발용: 웹캠·영상 파일 프레임을 /api/frame에 보내 판정을 확인하는 화면
         return render_template("test.html")
+    @app.get("/alerts")
+    def alerts_page():
+        return render_template("alerts.html")
+
+
+    @app.get("/settings")
+    def settings_page():
+        return render_template("settings.html")
+
+
+    @app.get("/history")
+    def history_page():
+        return render_template("history.html")
 
     @app.get("/api/health")
     def health():
         return jsonify(status="ok", time=datetime.now().isoformat(timespec="seconds"),
                        detector_ready=bool(app.config["MODEL_PATH"]))
+    @app.get("/dashboard")
+    def dashboard_page():
+        return render_template("dashboard.html")
 
     # ------------------------------------------------------- 카메라·구역·설정
     @app.get("/api/cameras")
