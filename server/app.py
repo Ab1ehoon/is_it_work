@@ -331,11 +331,6 @@ def create_app(config=None, repo_factory=None):
                                "detections JSON을 보내세요.", 501)
             import cv2
             import numpy as np
-            if detector["obj"] is None:
-                from detector import Detector
-                detector["obj"] = Detector(app.config["MODEL_PATH"],
-                                           {c["CLASS_NAME"]: c["CLASS_ID"] for c in repo().classes()},
-                                           app.config["LABEL_MAP"])
             raw = np.frombuffer(request.files["image"].read(), np.uint8)
             img = cv2.imdecode(raw, cv2.IMREAD_COLOR)
             if img is None:
@@ -343,6 +338,11 @@ def create_app(config=None, repo_factory=None):
             sid = request.form.get("session_id")
             ts = judge.parse_ts(request.form.get("ts"))
             with lock:
+                if detector["obj"] is None:
+                    from detector import Detector
+                    detector["obj"] = Detector(app.config["MODEL_PATH"],
+                                               {c["CLASS_NAME"]: c["CLASS_ID"] for c in repo().classes()},
+                                               app.config["LABEL_MAP"])
                 dets = detector["obj"].track(img)
                 out = run_frame(sid, dets, ts)
             out["detection_list"] = dets
