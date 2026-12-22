@@ -135,6 +135,19 @@ def create_app(config=None, repo_factory=None):
     @app.get("/test")
     def test_page():  # 개발용: 웹캠·영상 파일 프레임을 /api/frame에 보내 판정을 확인하는 화면
         return render_template("test.html")
+    @app.get("/alerts")
+    def alerts_page():
+        return render_template("alerts.html")
+
+
+    @app.get("/settings")
+    def settings_page():
+        return render_template("settings.html")
+
+
+    @app.get("/history")
+    def history_page():
+        return render_template("history.html")
 
     @app.get("/yolo-test")
     def yolo_test_page(): # 개발용: YOLO26 의자·가방 탐지 전용 테스트 화면
@@ -149,26 +162,27 @@ def create_app(config=None, repo_factory=None):
             raise ApiError("missing_image", "frame 이미지가 필요합니다.")
 
         # 테스트 전용 YOLO 모델 최초 1회 로딩
-        if test_detector["obj"] is None:
-            model_path = ROOT / "model" / "yolo26s.pt"
+        with lock:
+            if test_detector["obj"] is None:
+                model_path = ROOT / "model" / "yolo26s.pt"
 
-            if not model_path.exists():
-                raise ApiError(
-                    "model_not_found",
-                    "model/yolo26s.pt 파일이 없습니다.",
-                    500
-                )
+                if not model_path.exists():
+                    raise ApiError(
+                        "model_not_found",
+                        "model/yolo26s.pt 파일이 없습니다.",
+                        500
+                    )
 
-            try:
-                from ultralytics import YOLO
-            except ImportError:
-                raise ApiError(
-                    "missing_dependency",
-                    "ultralytics 패키지를 설치해야 합니다.",
-                    500
-                )
+                try:
+                    from ultralytics import YOLO
+                except ImportError:
+                    raise ApiError(
+                        "missing_dependency",
+                        "ultralytics 패키지를 설치해야 합니다.",
+                        500
+                    )
 
-            test_detector["obj"] = YOLO(str(model_path))
+                test_detector["obj"] = YOLO(str(model_path))
 
         # 이미지 읽기
         import cv2
@@ -181,11 +195,12 @@ def create_app(config=None, repo_factory=None):
             raise ApiError("bad_image", "이미지를 읽을 수 없습니다.")
 
         # YOLO 객체 탐지
-        results = test_detector["obj"](
-            img,
-            conf=0.25,
-            verbose=False
-        )[0]
+        with lock:
+            results = test_detector["obj"](
+                img,
+                conf=0.25,
+                verbose=False
+            )[0]
 
         detections = []
 
@@ -215,6 +230,9 @@ def create_app(config=None, repo_factory=None):
     def health():
         return jsonify(status="ok", time=datetime.now().isoformat(timespec="seconds"),
                        detector_ready=bool(app.config["MODEL_PATH"]))
+    @app.get("/dashboard")
+    def dashboard_page():
+        return render_template("dashboard.html")
 
     
 
@@ -393,11 +411,6 @@ def create_app(config=None, repo_factory=None):
                                "detections JSON을 보내세요.", 501)
             import cv2
             import numpy as np
-            if detector["obj"] is None:
-                from detector import Detector
-                detector["obj"] = Detector(app.config["MODEL_PATH"],
-                                           {c["CLASS_NAME"]: c["CLASS_ID"] for c in repo().classes()},
-                                           app.config["LABEL_MAP"])
             raw = np.frombuffer(request.files["image"].read(), np.uint8)
             img = cv2.imdecode(raw, cv2.IMREAD_COLOR)
             if img is None:
@@ -405,6 +418,11 @@ def create_app(config=None, repo_factory=None):
             sid = request.form.get("session_id")
             ts = judge.parse_ts(request.form.get("ts"))
             with lock:
+                if detector["obj"] is None:
+                    from detector import Detector
+                    detector["obj"] = Detector(app.config["MODEL_PATH"],
+                                               {c["CLASS_NAME"]: c["CLASS_ID"] for c in repo().classes()},
+                                               app.config["LABEL_MAP"])
                 dets = detector["obj"].track(img)
                 out = run_frame(sid, dets, ts)
             out["detection_list"] = dets

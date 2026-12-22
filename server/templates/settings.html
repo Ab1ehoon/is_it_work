@@ -1,0 +1,529 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>구역·시간대 설정 — WardClear</title>
+  <script src="/static/tailwind.js"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#285C46',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E7F4E9',
+        'on-primary-container': '#1A503B',
+        'sage-green': '#91B58A',
+        'on-sage-green': '#183717',
+        'secondary': '#466642',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D5FBCC',
+        'on-secondary-container': '#183717',
+        'surface': '#F4F7F3',
+        'on-surface': '#26352D',
+        'card': '#FFFFFF',
+        'on-card': '#26352D',
+        'surface-container-low': '#F4F7F3',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#E7F4E9',
+        'muted': '#78857C',
+        'on-surface-variant': '#556159',
+        'divider': '#E5EBE5',
+        'outline': '#BCCAC0',
+        'outline-variant': '#E5EBE5',
+        'danger': '#C04A46',
+        'error': '#AC3231',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#8B191D',
+        'warning': '#94692B',
+        'warning-container': '#FFEEDD',
+        'on-warning-container': '#633F00',
+        'success': '#3F7D5B',
+        'success-container': '#E7F4E9',
+        'on-success-container': '#005232',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '28px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 공통 좌측 고정 사이드바 -->
+    <aside class="w-full lg:w-[260px] lg:shrink-0 bg-card border-b lg:border-b-0 lg:border-r border-divider flex flex-col justify-between lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div>
+        <div class="px-gutter-lg py-gutter-lg border-b border-divider flex items-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2.5L4.5 5.8V11.5C4.5 16.4 7.7 20.9 12 22C16.3 20.9 19.5 16.4 19.5 11.5V5.8L12 2.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+              <circle cx="12" cy="11.5" r="3" stroke="currentColor" stroke-width="1.8"></circle>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-on-card leading-tight" data-design-text-token="title-md">WardClear</span>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">작은 방치도 놓치지 않게</span>
+          </div>
+        </div>
+
+        <nav aria-label="주 메뉴" class="p-gutter-md flex flex-col gap-1.5">
+          <a href="/dashboard" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">실시간 현황</span>
+          </a>
+          <a href="/alerts" class="flex items-center justify-between gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+              <span data-design-text-token="label-lg">알림</span>
+            </span>
+            <span id="sidebar-unread-count" class="inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums" data-design-text-token="label-sm">0</span>
+          </a>
+          <a href="/settings" aria-current="page" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px] text-on-primary" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg">구역·시간대 설정</span>
+          </a>
+          <a href="/history" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+            <span data-design-text-token="label-lg">조치 기록</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-divider flex flex-col gap-3">
+        <div class="bg-surface rounded-md p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">서버 연결 상태</span>
+            <span id="server-health-status" class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-outline" aria-hidden="true"></span>
+              확인 중
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">감지 시스템 상태</span>
+            <span id="detection-system-status" class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-outline" aria-hidden="true"></span>
+              대기 중
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 px-1 py-1">
+          <div class="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-[18px]">person</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-on-card" data-design-text-token="label-md">병원 안전 관리자</span>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">WardClear 관제</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 오른쪽 메인 콘텐츠 -->
+    <main class="flex-1 min-w-0 p-gutter-lg lg:p-gutter-xl flex flex-col gap-section">
+
+      <!-- 상단 헤더 -->
+      <header class="flex flex-col gap-1">
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">구역·시간대 설정</h1>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">감지 구역과 구역별 감지 시간 및 유예 시간을 관리합니다.</p>
+      </header>
+
+      <!-- 카메라 선택 영역 (/api/cameras) -->
+      <section aria-label="카메라 목록" class="flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">카메라 목록</h2>
+        <div id="camera-list" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+          <div class="col-span-full bg-card border border-divider rounded-lg p-gutter-lg text-center flex flex-col items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-[24px] text-muted" aria-hidden="true">videocam_off</span>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 데이터가 없습니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 감지 구역 목록 + 오른쪽 구역 상세 설정 -->
+      <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- 왼쪽: 감지 구역 목록 (/api/zones) -->
+        <div class="xl:col-span-6 bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <div class="px-gutter-lg py-gutter-md border-b border-divider flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">감지 구역 목록</h2>
+              <span id="selected-camera-label" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">구역을 선택하거나 새로 추가하세요</span>
+            </div>
+            <button type="button" onclick="addNewZone()" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg">구역 추가</span>
+            </button>
+          </div>
+
+          <ul id="zone-list" class="divide-y divide-divider">
+            <li class="px-gutter-lg py-gutter-xl text-center flex flex-col items-center justify-center gap-2">
+              <span class="material-symbols-outlined text-[28px] text-muted" aria-hidden="true">location_off</span>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 구역이 없습니다.</p>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 오른쪽: 구역 상세 및 시간대 설정 (/api/zones/{id}, /api/zones/{id}/schedules) -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="xl:col-span-6 bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-2 pb-gutter-md border-b border-divider">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">구역·시간대 설정</h2>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">선택한 구역의 감지 시간과 유예 시간을 개별 관리합니다.</span>
+            </div>
+            <span id="unsaved-badge" hidden class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">저장 전 변경사항 있음</span>
+          </header>
+
+          <form id="zone-form" class="flex flex-col gap-gutter-md" oninput="markUnsaved()">
+            <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">구역명</span>
+              <input id="input-zone-name" type="text" value placeholder="구역명을 입력하세요" class="w-full px-3 py-2 rounded bg-card border border-outline text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary">
+            </label>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">감지 시간 시작 (start_time)</span>
+                <div class="relative flex items-center">
+                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">schedule</span>
+                  <input id="input-start-time" type="time" value class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
+                </div>
+              </label>
+
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">감지 시간 종료 (end_time)</span>
+                <div class="relative flex items-center">
+                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">schedule</span>
+                  <input id="input-end-time" type="time" value class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
+                </div>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-end">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">유예 시간 (grace_sec)</span>
+                <div class="relative flex items-center">
+                  <input id="input-grace-sec" type="number" min="0" max="600" value placeholder="0" class="w-full pl-3 pr-10 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums focus:border-primary focus:ring-1 focus:ring-primary">
+                  <span class="font-body text-body-sm text-on-surface-variant absolute right-3 pointer-events-none" data-design-text-token="body-sm">초</span>
+                </div>
+              </label>
+
+              <label class="flex items-center justify-between px-3 py-2 rounded bg-surface border border-divider cursor-pointer">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">사용 여부</span>
+                <input id="input-zone-active" type="checkbox" class="w-5 h-5 rounded text-primary border-outline focus:ring-primary">
+              </label>
+            </div>
+          </form>
+
+          <footer class="pt-gutter-md border-t border-divider flex flex-wrap items-center justify-between gap-gutter-sm">
+            <button id="btn-delete-zone" type="button" onclick="openDeleteModal()" disabled data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-error-container text-on-error-container border border-error/30 font-label text-label-lg hover:bg-error hover:text-on-error disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+              <span data-design-text-token="label-lg">구역 삭제</span>
+            </button>
+
+            <button type="button" onclick="saveZoneSettings()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+              <span data-design-text-token="label-lg">설정 저장</span>
+            </button>
+          </footer>
+        </article>
+
+      </section>
+
+      <!-- 감지 물체 클래스 & 복합 규칙 (/api/classes, /api/combo-rules) -->
+      <section class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
+        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-divider">
+            <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">감지 물체 클래스</h2>
+          </header>
+          <ul id="class-list" class="divide-y divide-divider">
+            <li class="px-gutter-lg py-gutter-lg text-center font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 데이터가 없습니다.</li>
+          </ul>
+        </article>
+
+        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-divider">
+            <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">복합 위험 규칙</h2>
+          </header>
+          <ul id="combo-rules-list" class="divide-y divide-divider">
+            <li class="px-gutter-lg py-gutter-lg text-center font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 데이터가 없습니다.</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- 구역 삭제 확인 모달 -->
+  <div id="delete-zone-modal" class="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-md" hidden role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="bg-card border border-divider rounded-lg shadow-lg w-full max-w-md p-gutter-lg flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between pb-gutter-sm border-b border-divider">
+        <h2 id="delete-modal-title" class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">구역 삭제 확인</h2>
+        <button type="button" onclick="closeDeleteModal()" aria-label="대화상자 닫기" class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">선택한 감지 구역을 삭제하면 해당 구역의 시간대 및 유예 시간 설정이 함께 제거됩니다. 계속하시겠습니까?</p>
+      <footer class="pt-gutter-sm flex items-center justify-end gap-gutter-sm">
+        <button type="button" onclick="closeDeleteModal()" class="px-gutter-md py-2 rounded bg-card text-on-surface border border-outline font-label text-label-lg hover:bg-surface">
+          <span data-design-text-token="label-lg">취소</span>
+        </button>
+        <button type="button" onclick="confirmDeleteZone()" class="px-gutter-md py-2 rounded bg-error text-on-error font-label text-label-lg hover:bg-on-error-container">
+          <span data-design-text-token="label-lg">삭제 실행</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    let zonesList = [];
+    let currentZoneId = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    async function fetchJson(url, options) {
+      const res = await fetch(url, { headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' }, ...options });
+      if (!res.ok) throw new Error(res.statusText);
+      return res.json();
+    }
+
+    function markUnsaved() {
+      document.getElementById('unsaved-badge').hidden = false;
+    }
+
+    function renderZoneList() {
+      const listEl = document.getElementById('zone-list');
+      if (zonesList.length === 0) {
+        listEl.innerHTML = '<li class="px-gutter-lg py-gutter-xl text-center flex flex-col items-center justify-center gap-2">' +
+          '<span class="material-symbols-outlined text-[28px] text-muted" aria-hidden="true">location_off</span>' +
+          '<p class="font-body text-body-md text-on-surface-variant">등록된 구역이 없습니다.</p></li>';
+        return;
+      }
+      listEl.innerHTML = zonesList.map(z => {
+        const id = z.ZONE_ID ?? z.id;
+        const selected = currentZoneId === id;
+        const rowBg = selected ? 'bg-primary-container/50' : 'bg-card hover:bg-surface';
+        return '<li data-zone-id="' + escapeHtml(id) + '" onclick="selectZone(' + Number(id) + ')" class="zone-item px-gutter-lg py-gutter-md ' + rowBg + ' cursor-pointer transition-colors duration-state-change ease-state-change flex items-center justify-between gap-3">' +
+          '<div class="flex flex-col gap-1">' +
+            '<span class="font-title text-title-md text-on-card">' + escapeHtml(z.ZONE_NAME || '-') + '</span>' +
+            '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">ZONE #' + escapeHtml(id) + '</span>' +
+          '</div>' +
+        '</li>';
+      }).join('');
+    }
+
+    async function selectZone(zoneId) {
+      currentZoneId = zoneId;
+      document.getElementById('btn-delete-zone').disabled = false;
+      document.getElementById('unsaved-badge').hidden = true;
+      try {
+        const z = await fetchJson('/api/zones/' + Number(zoneId));
+        document.getElementById('input-zone-name').value = z.ZONE_NAME || '';
+        document.getElementById('input-zone-active').checked = Boolean(z.IS_ACTIVE ?? true);
+      } catch (_) {}
+      try {
+        const schedData = await fetchJson('/api/zones/' + Number(zoneId) + '/schedules');
+        const sched = Array.isArray(schedData) ? (schedData[0] || {}) : schedData;
+        document.getElementById('input-start-time').value = sched.start_time || '';
+        document.getElementById('input-end-time').value = sched.end_time || '';
+        document.getElementById('input-grace-sec').value = sched.grace_sec ?? '';
+      } catch (_) {}
+      renderZoneList();
+    }
+
+    function addNewZone() {
+      currentZoneId = null;
+      document.getElementById('btn-delete-zone').disabled = true;
+      document.getElementById('input-zone-name').value = '';
+      document.getElementById('input-start-time').value = '';
+      document.getElementById('input-end-time').value = '';
+      document.getElementById('input-grace-sec').value = '';
+      document.getElementById('input-zone-active').checked = true;
+      markUnsaved();
+      renderZoneList();
+    }
+
+    async function saveZoneSettings() {
+      const name = document.getElementById('input-zone-name').value.trim();
+      const startTime = document.getElementById('input-start-time').value;
+      const endTime = document.getElementById('input-end-time').value;
+      const graceSec = Number(document.getElementById('input-grace-sec').value || 0);
+      const isActive = document.getElementById('input-zone-active').checked;
+      try {
+        if (currentZoneId == null) {
+          const created = await fetchJson('/api/zones', { method: 'POST', body: JSON.stringify({ ZONE_NAME: name, IS_ACTIVE: isActive }) });
+          currentZoneId = created.ZONE_ID ?? created.id;
+        } else {
+          await fetchJson('/api/zones/' + Number(currentZoneId), { method: 'PUT', body: JSON.stringify({ ZONE_NAME: name, IS_ACTIVE: isActive }) });
+        }
+        if (currentZoneId != null) {
+          await fetchJson('/api/zones/' + Number(currentZoneId) + '/schedules', {
+            method: 'PUT',
+            body: JSON.stringify({ start_time: startTime, end_time: endTime, grace_sec: graceSec })
+          });
+        }
+        document.getElementById('unsaved-badge').hidden = true;
+        await loadZones();
+      } catch (_) {}
+    }
+
+    function openDeleteModal() {
+      if (currentZoneId == null) return;
+      document.getElementById('delete-zone-modal').hidden = false;
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('delete-zone-modal').hidden = true;
+    }
+
+    async function confirmDeleteZone() {
+      if (currentZoneId == null) return;
+      try {
+        await fetchJson('/api/zones/' + Number(currentZoneId), { method: 'DELETE' });
+        closeDeleteModal();
+        addNewZone();
+        document.getElementById('unsaved-badge').hidden = true;
+        await loadZones();
+      } catch (_) {
+        closeDeleteModal();
+      }
+    }
+
+    async function loadZones() {
+      try {
+        const data = await fetchJson('/api/zones');
+        zonesList = Array.isArray(data) ? data : (data.items || data.zones || []);
+        renderZoneList();
+      } catch (_) {}
+    }
+
+    async function loadSettingsPage() {
+      try {
+        await fetchJson('/api/health');
+        const healthEl = document.getElementById('server-health-status');
+        healthEl.className = 'inline-flex items-center gap-1.5 font-label text-label-sm text-success';
+        healthEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>정상 연결';
+        const sysEl = document.getElementById('detection-system-status');
+        sysEl.className = 'inline-flex items-center gap-1.5 font-label text-label-sm text-primary';
+        sysEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>가동 중';
+      } catch (_) {}
+
+      try {
+        const alertsData = await fetchJson('/api/alerts');
+        const alerts = Array.isArray(alertsData) ? alertsData : (alertsData.items || alertsData.alerts || []);
+        const unread = alerts.filter(a => a.IS_READ === 0 || a.IS_READ === false || a.is_read === false).length;
+        document.getElementById('sidebar-unread-count').textContent = unread;
+      } catch (_) {}
+
+      try {
+        const camData = await fetchJson('/api/cameras');
+        const cams = Array.isArray(camData) ? camData : (camData.items || camData.cameras || []);
+        if (cams.length > 0) {
+          document.getElementById('camera-list').innerHTML = cams.map(c =>
+            '<div class="bg-card border border-divider rounded-lg p-gutter-md shadow-sm flex items-center justify-between gap-3">' +
+              '<span class="font-title text-title-md text-on-card">' + escapeHtml(c.CAMERA_NAME || c.name || ('CAM #' + (c.CAMERA_ID ?? c.id))) + '</span>' +
+              '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">#' + escapeHtml(c.CAMERA_ID ?? c.id) + '</span>' +
+            '</div>'
+          ).join('');
+        }
+      } catch (_) {}
+
+      await loadZones();
+
+      try {
+        const clsData = await fetchJson('/api/classes');
+        const classes = Array.isArray(clsData) ? clsData : (clsData.items || clsData.classes || []);
+        if (classes.length > 0) {
+          document.getElementById('class-list').innerHTML = classes.map(cl =>
+            '<li class="px-gutter-lg py-3 flex items-center justify-between gap-3">' +
+              '<span class="font-body text-body-md text-on-card">' + escapeHtml(cl.CLASS_NAME || cl.name || '-') + '</span>' +
+              '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">#' + escapeHtml(cl.CLASS_ID ?? cl.id ?? '-') + '</span>' +
+            '</li>'
+          ).join('');
+        }
+      } catch (_) {}
+
+      try {
+        const rulesData = await fetchJson('/api/combo-rules');
+        const rules = Array.isArray(rulesData) ? rulesData : (rulesData.items || rulesData.rules || []);
+        if (rules.length > 0) {
+          document.getElementById('combo-rules-list').innerHTML = rules.map(r => {
+            const id = r.RULE_ID ?? r.id;
+            return '<li class="px-gutter-lg py-3 flex items-center justify-between gap-3">' +
+              '<span class="font-body text-body-md text-on-card">' + escapeHtml(r.RULE_NAME || r.name || ('규칙 #' + id)) + '</span>' +
+              '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">#' + escapeHtml(id) + '</span>' +
+            '</li>';
+          }).join('');
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', loadSettingsPage);
+  </script>
+
+
+</body></html>
