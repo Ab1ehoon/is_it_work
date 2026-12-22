@@ -68,6 +68,7 @@ def create_app(config=None, repo_factory=None):
     sessions = {}
     lock = threading.Lock()
     detector = {"obj": None}
+    test_detector = {"obj": None}  # 의자·가방 테스트 전용 모델
 
     boot = factory()
     boot.init()
@@ -148,6 +149,81 @@ def create_app(config=None, repo_factory=None):
     def history_page():
         return render_template("history.html")
 
+    @app.get("/yolo-test")
+    def yolo_test_page(): # 개발용: YOLO26 의자·가방 탐지 전용 테스트 화면
+        return render_template("yolo_test.html")
+
+    @app.post("/api/test/detect")
+    def test_detect():
+        # HTML에서 전송한 이미지 받기
+        file = request.files.get("frame")
+
+        if file is None:
+            raise ApiError("missing_image", "frame 이미지가 필요합니다.")
+
+        # 테스트 전용 YOLO 모델 최초 1회 로딩
+        if test_detector["obj"] is None:
+            model_path = ROOT / "model" / "yolo26s.pt"
+
+            if not model_path.exists():
+                raise ApiError(
+                    "model_not_found",
+                    "model/yolo26s.pt 파일이 없습니다.",
+                    500
+                )
+
+            try:
+                from ultralytics import YOLO
+            except ImportError:
+                raise ApiError(
+                    "missing_dependency",
+                    "ultralytics 패키지를 설치해야 합니다.",
+                    500
+                )
+
+            test_detector["obj"] = YOLO(str(model_path))
+
+        # 이미지 읽기
+        import cv2
+        import numpy as np
+
+        raw = np.frombuffer(file.read(), np.uint8)
+        img = cv2.imdecode(raw, cv2.IMREAD_COLOR)
+
+        if img is None:
+            raise ApiError("bad_image", "이미지를 읽을 수 없습니다.")
+
+        # YOLO 객체 탐지
+        results = test_detector["obj"](
+            img,
+            conf=0.25,
+            verbose=False
+        )[0]
+
+        detections = []
+
+        # 의자와 가방만 추출
+        target_classes = {"chair", "backpack", "handbag"}
+
+        for box in results.boxes:
+            class_id = int(box.cls[0])
+            class_name = results.names[class_id]
+
+            if class_name in target_classes:
+                detections.append({
+                    "class": class_name,
+                    "confidence": round(float(box.conf[0]), 3),
+                    "box": [
+                        round(float(v))
+                        for v in box.xyxy[0].tolist()
+                    ]
+                })
+
+        return jsonify({
+            "success": True,
+            "detections": detections
+        })
+
     @app.get("/api/health")
     def health():
         return jsonify(status="ok", time=datetime.now().isoformat(timespec="seconds"),
@@ -155,6 +231,8 @@ def create_app(config=None, repo_factory=None):
     @app.get("/dashboard")
     def dashboard_page():
         return render_template("dashboard.html")
+
+    
 
     # ------------------------------------------------------- 카메라·구역·설정
     @app.get("/api/cameras")
