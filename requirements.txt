@@ -3,3 +3,4 @@ ultralytics==8.4.231
 torch==2.15.0
 opencv-python
 numpy
+oracledb==2.5.1
