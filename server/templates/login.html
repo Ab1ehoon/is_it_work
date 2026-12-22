@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그인 — WardClear</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              DEFAULT: "#28594A",
+              dark: "#1F473B",
+              light: "#EAF3EF"
+            },
+            surface: "#F5F8F6",
+            divider: "#E2E8E4"
+          },
+          fontFamily: {
+            sans: ["Noto Sans KR", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: "Noto Sans KR", sans-serif;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings:
+        'FILL' 0,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 24;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-surface text-slate-800">
+
+  <main class="min-h-screen flex items-center justify-center px-5 py-12">
+
+    <div class="w-full max-w-md">
+
+      <!-- 로고 -->
+      <div class="text-center mb-9">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand text-white shadow-lg shadow-brand/20 mb-4">
+          <span class="material-symbols-outlined text-4xl">health_and_safety</span>
+        </div>
+
+        <h1 class="text-3xl font-extrabold tracking-tight text-brand">
+          WardClear
+        </h1>
+
+        <p class="mt-2 text-sm text-slate-500">
+          작은 방치도 놓치지 않게.
+        </p>
+      </div>
+
+      <!-- 로그인 카드 -->
+      <section class="bg-white border border-divider rounded-2xl shadow-sm p-7 sm:p-9">
+
+        <div class="mb-8">
+          <h2 class="text-2xl font-bold text-slate-800">
+            로그인
+          </h2>
+          <p class="text-sm text-slate-500 mt-2">
+            WardClear 관리 시스템에 오신 것을 환영합니다.
+          </p>
+        </div>
+
+        <form id="login-form" class="space-y-5">
+
+          <!-- 아이디 -->
+          <div>
+            <label for="user-id" class="block text-sm font-semibold text-slate-700 mb-2">
+              아이디
+            </label>
+
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                person
+              </span>
+
+              <input
+                type="text"
+                id="user-id"
+                name="user_id"
+                placeholder="아이디를 입력하세요"
+                autocomplete="username"
+                required
+                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm"
+              >
+            </div>
+          </div>
+
+          <!-- 비밀번호 -->
+          <div>
+            <label for="password" class="block text-sm font-semibold text-slate-700 mb-2">
+              비밀번호
+            </label>
+
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                lock
+              </span>
+
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="비밀번호를 입력하세요"
+                autocomplete="current-password"
+                required
+                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm"
+              >
+            </div>
+          </div>
+
+          <!-- 로그인 상태 유지 -->
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                id="remember"
+                class="rounded border-slate-300 text-brand focus:ring-brand"
+              >
+              로그인 상태 유지
+            </label>
+
+            <span class="text-xs text-slate-400">
+              계정 문의는 관리자에게 연락하세요.
+            </span>
+          </div>
+
+          <!-- 로그인 버튼 -->
+          <button
+            type="submit"
+            class="w-full h-12 rounded-lg bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors shadow-sm"
+          >
+            로그인
+          </button>
+
+          <!-- 안내 메시지 -->
+          <p
+            id="login-message"
+            class="hidden text-sm text-center text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-3"
+            role="status"
+          ></p>
+
+        </form>
+      </section>
+
+      <!-- 하단 안내 -->
+      <div class="text-center mt-7 space-y-2">
+        <p class="text-xs text-slate-400">
+          병원 내 안전한 환경을 위한 방치 물체 감지 시스템
+        </p>
+        <p class="text-xs text-slate-400">
+          © 2026 WardClear. All rights reserved.
+        </p>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // 현재는 로그인 API가 없으므로 화면 동작만 확인합니다.
+    document.getElementById("login-form").addEventListener("submit", function(event) {
+      event.preventDefault();
+
+      const userId = document.getElementById("user-id").value.trim();
+      const password = document.getElementById("password").value;
+      const message = document.getElementById("login-message");
+
+      if (!userId || !password) {
+        message.textContent = "아이디와 비밀번호를 입력해 주세요.";
+        message.classList.remove("hidden");
+        return;
+      }
+
+      message.textContent = "로그인 인증 기능은 아직 연결되지 않았습니다.";
+      message.classList.remove("hidden");
+    });
+  </script>
+
+</body>
+</html>

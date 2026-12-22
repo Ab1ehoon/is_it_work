@@ -143,6 +143,9 @@ def create_app(config=None, repo_factory=None):
     @app.get("/alerts")
     def alerts_page():
         return render_template("alerts.html")
+    @app.get("/login")
+    def login_page():
+        return render_template("login.html")
 
 
     @app.get("/settings")
