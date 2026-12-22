@@ -162,26 +162,27 @@ def create_app(config=None, repo_factory=None):
             raise ApiError("missing_image", "frame 이미지가 필요합니다.")
 
         # 테스트 전용 YOLO 모델 최초 1회 로딩
-        if test_detector["obj"] is None:
-            model_path = ROOT / "model" / "yolo26s.pt"
+        with lock:
+            if test_detector["obj"] is None:
+                model_path = ROOT / "model" / "yolo26s.pt"
 
-            if not model_path.exists():
-                raise ApiError(
-                    "model_not_found",
-                    "model/yolo26s.pt 파일이 없습니다.",
-                    500
-                )
+                if not model_path.exists():
+                    raise ApiError(
+                        "model_not_found",
+                        "model/yolo26s.pt 파일이 없습니다.",
+                        500
+                    )
 
-            try:
-                from ultralytics import YOLO
-            except ImportError:
-                raise ApiError(
-                    "missing_dependency",
-                    "ultralytics 패키지를 설치해야 합니다.",
-                    500
-                )
+                try:
+                    from ultralytics import YOLO
+                except ImportError:
+                    raise ApiError(
+                        "missing_dependency",
+                        "ultralytics 패키지를 설치해야 합니다.",
+                        500
+                    )
 
-            test_detector["obj"] = YOLO(str(model_path))
+                test_detector["obj"] = YOLO(str(model_path))
 
         # 이미지 읽기
         import cv2
@@ -194,11 +195,12 @@ def create_app(config=None, repo_factory=None):
             raise ApiError("bad_image", "이미지를 읽을 수 없습니다.")
 
         # YOLO 객체 탐지
-        results = test_detector["obj"](
-            img,
-            conf=0.25,
-            verbose=False
-        )[0]
+        with lock:
+            results = test_detector["obj"](
+                img,
+                conf=0.25,
+                verbose=False
+            )[0]
 
         detections = []
 
