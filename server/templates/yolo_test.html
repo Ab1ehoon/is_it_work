@@ -128,12 +128,8 @@
                 }
 
                 const stream = await navigator.mediaDevices.getUserMedia({
-                    video: {
-                        deviceId: {
-                            exact: "9b4c2ef4294ff470ca8a142e18034ad9491ea9149da6aef39516972bdfda44ac"
-                        }
-                    },
-                     audio: false
+                    video: true,
+                    audio: false
                 });
 
                 video.srcObject = stream;
