@@ -227,210 +227,261 @@
     <!-- 오른쪽 메인 콘텐츠 -->
     <main class="flex-1 min-w-0 p-gutter-lg lg:p-gutter-xl flex flex-col gap-section">
 
+
+
       <!-- 상단 헤더 -->
-      <header class="flex flex-col gap-1">
-        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">구역·시간대 설정</h1>
-        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">감지 구역과 구역별 감지 시간 및 유예
-          시간을 관리합니다.</p>
-      </header>
-
-      <!-- 카메라 선택 영역 (/api/cameras) -->
-      <section aria-label="카메라 목록" class="flex flex-col gap-gutter-md">
-        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">카메라 목록</h2>
-        <div id="camera-list" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-          <div
-            class="col-span-full bg-card border border-divider rounded-lg p-gutter-lg text-center flex flex-col items-center justify-center gap-2">
-            <span class="material-symbols-outlined text-[24px] text-muted" aria-hidden="true">videocam_off</span>
-            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 데이터가 없습니다.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 구역 그리기 영역 -->
-      <section class="bg-card border border-divider rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+      <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-1">
-          <h2 class="font-headline text-headline-md text-on-surface">감지 구역 그리기</h2>
+          <h1 class="font-headline text-headline-lg text-on-surface">
+            설정 관리
+          </h1>
           <p class="font-body text-body-sm text-on-surface-variant">
-            카메라를 선택한 후 화면을 클릭해 감지 구역의 꼭짓점을 지정하세요.
+            카메라, 복합 위험 규칙, 감지 구역 및 시간대를 관리합니다.
           </p>
         </div>
 
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <span id="drawing-camera-label" class="font-label text-label-md text-on-surface-variant">
-            카메라를 먼저 선택하세요.
+        <!-- 감지 대상 6종: 안내용, 수정 기능 없음 -->
+        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-card px-4 py-3">
+          <span class="font-label text-label-md text-on-surface">
+            감지 대상 6종
           </span>
-          <span class="font-body text-body-sm text-on-surface-variant">
-            영상 연결 전 · 테스트 화면
-          </span>
-        </div>
-
-        <div class="w-full overflow-hidden rounded-lg border border-divider bg-surface">
-          <canvas id="zone-canvas" width="1280" height="720" class="block w-full h-auto cursor-crosshair"
-            aria-label="감지 구역 꼭짓점을 지정하는 화면"></canvas>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="undoPolygonPoint()"
-            class="px-3 py-2 rounded border border-outline text-on-surface font-label text-label-md">
-            마지막 점 취소
-          </button>
-
-          <button type="button" onclick="clearPolygon()"
-            class="px-3 py-2 rounded border border-outline text-on-surface font-label text-label-md">
-            전체 지우기
-          </button>
-
-          <span id="polygon-point-count" class="ml-auto text-body-sm text-on-surface-variant">
-            지정한 꼭짓점: 0개
+          <span class="text-body-sm text-on-surface-variant">
+            빈 휠체어 · 수액걸이 · 병상 · 의자 · 가방 · 탑승 휠체어
           </span>
         </div>
+      </header>
 
-        <p class="text-body-sm text-on-surface-variant">
-          최소 3개의 점을 찍어 다각형을 만드세요. 좌표는 1280×720 기준으로 저장됩니다.
-        </p>
-      </section>
 
-      <!-- 감지 구역 목록 + 오른쪽 구역 상세 설정 -->
-      <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
 
-        <!-- 왼쪽: 감지 구역 목록 (/api/zones) -->
-        <div class="xl:col-span-6 bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
-          <div class="px-gutter-lg py-gutter-md border-b border-divider flex items-center justify-between gap-3">
-            <div class="flex flex-col gap-0.5">
-              <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">감지 구역 목록</h2>
-              <span id="selected-camera-label" class="font-body text-body-sm text-on-surface-variant"
-                data-design-text-token="body-sm">구역을 선택하거나 새로 추가하세요</span>
+      <!-- 카메라 설정 + 복합 위험 규칙 -->
+      <section class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
+
+        <!-- 카메라 설정 -->
+        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-divider">
+            <h2 class="font-headline text-headline-md text-on-card">카메라 설정</h2>
+          </header>
+
+          <div id="camera-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md p-gutter-md">
+            <div class="col-span-full text-center p-gutter-lg">
+              <span class="material-symbols-outlined text-[24px] text-muted" aria-hidden="true">videocam_off</span>
+              <p class="font-body text-body-md text-on-surface-variant">등록된 데이터가 없습니다.</p>
             </div>
-            <button type="button" onclick="addNewZone()" data-component-id="button-with-icon"
-              data-component-type="button" data-component-variant="with-icon"
-              class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors duration-state-change ease-state-change">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-              <span data-design-text-token="label-lg">구역 추가</span>
-            </button>
           </div>
+        </article>
 
-          <ul id="zone-list" class="divide-y divide-divider">
-            <li class="px-gutter-lg py-gutter-xl text-center flex flex-col items-center justify-center gap-2">
-              <span class="material-symbols-outlined text-[28px] text-muted" aria-hidden="true">location_off</span>
-              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 구역이 없습니다.
-              </p>
+        <!-- 복합 위험 규칙 -->
+        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-divider">
+            <h2 class="font-headline text-headline-md text-on-card">복합 위험 규칙</h2>
+          </header>
+
+          <ul id="combo-rules-list" class="divide-y divide-divider">
+            <li class="px-gutter-lg py-gutter-lg text-center font-body text-body-md text-on-surface-variant">
+              등록된 데이터가 없습니다.
             </li>
           </ul>
+        </article>
+
+      </section>
+
+
+
+      <!-- 감지 구역 설정: 왼쪽 그리기 / 오른쪽 목록 및 상세 설정 -->
+      <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- 왼쪽: 감지 구역 그리기 -->
+        <div class="xl:col-span-6 bg-card border border-divider rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-md text-on-surface">
+              감지 구역 그리기
+            </h2>
+            <p class="font-body text-body-sm text-on-surface-variant">
+              카메라를 선택한 후 화면을 클릭해 감지 구역의 꼭짓점을 지정하세요.
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span id="drawing-camera-label" class="font-label text-label-md text-on-surface-variant">
+              카메라를 먼저 선택하세요.
+            </span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              영상 연결 전 · 테스트 화면
+            </span>
+          </div>
+
+          <div class="w-full overflow-hidden rounded-lg border border-divider bg-surface">
+            <canvas id="zone-canvas" width="1280" height="720" class="block w-full h-auto cursor-crosshair"
+              aria-label="감지 구역 꼭짓점을 지정하는 화면"></canvas>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="undoPolygonPoint()"
+              class="px-3 py-2 rounded border border-outline text-on-surface font-label text-label-md">
+              마지막 점 취소
+            </button>
+
+            <button type="button" onclick="clearPolygon()"
+              class="px-3 py-2 rounded border border-outline text-on-surface font-label text-label-md">
+              전체 지우기
+            </button>
+
+            <span id="polygon-point-count" class="ml-auto text-body-sm text-on-surface-variant">
+              지정한 꼭짓점: 0개
+            </span>
+          </div>
+
+          <p class="text-body-sm text-on-surface-variant">
+            최소 3개의 점을 찍어 다각형을 만드세요.
+            좌표는 1280×720 기준으로 저장됩니다.
+          </p>
         </div>
 
-        <!-- 오른쪽: 구역 상세 및 시간대 설정 (/api/zones/{id}, /api/zones/{id}/schedules) -->
-        <article data-component-id="card-action" data-component-type="card" data-component-variant="action"
-          class="xl:col-span-6 bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <header class="flex items-center justify-between gap-2 pb-gutter-md border-b border-divider">
-            <div class="flex flex-col gap-0.5">
-              <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">구역·시간대 설정
-              </h2>
-              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">선택한 구역의 감지
-                시간과 유예 시간을 개별 관리합니다.</span>
-            </div>
-            <span id="unsaved-badge" hidden
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm"
-              data-design-text-token="label-sm">저장 전 변경사항 있음</span>
-          </header>
+        <!-- 오른쪽: 구역 목록 + 상세 설정 -->
+        <div class="xl:col-span-6 flex flex-col gap-gutter-lg">
 
-          <form id="zone-form" class="flex flex-col gap-gutter-md" oninput="markUnsaved()">
-            <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text"
-              class="flex flex-col gap-1.5">
-              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">구역명</span>
-              <input id="input-zone-name" type="text" value placeholder="구역명을 입력하세요"
-                class="w-full px-3 py-2 rounded bg-card border border-outline text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary">
-            </label>
+          <!-- 감지 구역 목록 -->
+          <div class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <label class="flex flex-col gap-1.5">
-                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">감지 시간 시작
-                  (start_time)</span>
-                <div class="relative flex items-center">
-                  <span
-                    class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
-                    aria-hidden="true">schedule</span>
-                  <input id="input-start-time" type="time" value
-                    class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
-                </div>
-              </label>
+            <div class="px-gutter-lg py-gutter-md border-b border-divider flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-headline text-headline-md text-on-card">
+                  감지 구역 목록
+                </h2>
+                <span id="selected-camera-label" class="font-body text-body-sm text-on-surface-variant">
+                  구역을 선택하거나 새로 추가하세요
+                </span>
+              </div>
 
-              <label class="flex flex-col gap-1.5">
-                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">감지 시간 종료
-                  (end_time)</span>
-                <div class="relative flex items-center">
-                  <span
-                    class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
-                    aria-hidden="true">schedule</span>
-                  <input id="input-end-time" type="time" value
-                    class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
-                </div>
-              </label>
+              <button type="button" onclick="addNewZone()"
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-primary text-on-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                <span>구역 추가</span>
+              </button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-end">
+            <ul id="zone-list" class="divide-y divide-divider">
+              <li class="px-gutter-lg py-gutter-xl text-center flex flex-col items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-[28px] text-muted" aria-hidden="true">location_off</span>
+                <p class="font-body text-body-md text-on-surface-variant">
+                  등록된 구역이 없습니다.
+                </p>
+              </li>
+            </ul>
+
+          </div>
+
+          <!-- 구역 상세 및 시간대 설정 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action"
+            class="bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+
+            <header class="flex items-center justify-between gap-2 pb-gutter-md border-b border-divider">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-headline text-headline-md text-on-card">
+                  구역·시간대 설정
+                </h2>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  선택한 구역의 감지 시간과 유예 시간을 개별 관리합니다.
+                </span>
+              </div>
+
+              <span id="unsaved-badge" hidden
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                저장 전 변경사항 있음
+              </span>
+            </header>
+
+            <form id="zone-form" class="flex flex-col gap-gutter-md" oninput="markUnsaved()">
+
               <label class="flex flex-col gap-1.5">
-                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">유예 시간
-                  (grace_sec)</span>
-                <div class="relative flex items-center">
-                  <input id="input-grace-sec" type="number" min="0" max="600" value placeholder="0"
-                    class="w-full pl-3 pr-10 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums focus:border-primary focus:ring-1 focus:ring-primary">
-                  <span class="font-body text-body-sm text-on-surface-variant absolute right-3 pointer-events-none"
-                    data-design-text-token="body-sm">초</span>
-                </div>
+                <span class="font-label text-label-md text-on-surface">구역명</span>
+                <input id="input-zone-name" type="text" value placeholder="구역명을 입력하세요"
+                  class="w-full px-3 py-2 rounded bg-card border border-outline text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary">
               </label>
 
-              <label
-                class="flex items-center justify-between px-3 py-2 rounded bg-surface border border-divider cursor-pointer">
-                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">사용 여부</span>
-                <input id="input-zone-active" type="checkbox"
-                  class="w-5 h-5 rounded text-primary border-outline focus:ring-primary">
-              </label>
-            </div>
-          </form>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
 
-          <footer
-            class="pt-gutter-md border-t border-divider flex flex-wrap items-center justify-between gap-gutter-sm">
-            <button id="btn-delete-zone" type="button" onclick="openDeleteModal()" disabled
-              data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive"
-              class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-error-container text-on-error-container border border-error/30 font-label text-label-lg hover:bg-error hover:text-on-error disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
-              <span data-design-text-token="label-lg">구역 삭제</span>
-            </button>
+                <label class="flex flex-col gap-1.5">
+                  <span class="font-label text-label-md text-on-surface">
+                    감지 시간 시작 (start_time)
+                  </span>
+                  <div class="relative flex items-center">
+                    <span
+                      class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
+                      aria-hidden="true">schedule</span>
+                    <input id="input-start-time" type="time" value
+                      class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
+                  </div>
+                </label>
 
-            <button type="button" onclick="saveZoneSettings()" data-component-id="button-primary"
-              data-component-type="button" data-component-variant="primary"
-              class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors duration-state-change ease-state-change">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
-              <span data-design-text-token="label-lg">설정 저장</span>
-            </button>
-          </footer>
-        </article>
+                <label class="flex flex-col gap-1.5">
+                  <span class="font-label text-label-md text-on-surface">
+                    감지 시간 종료 (end_time)
+                  </span>
+                  <div class="relative flex items-center">
+                    <span
+                      class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
+                      aria-hidden="true">schedule</span>
+                    <input id="input-end-time" type="time" value
+                      class="w-full pl-9 pr-3 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm focus:border-primary focus:ring-1 focus:ring-primary">
+                  </div>
+                </label>
 
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-end">
+
+                <label class="flex flex-col gap-1.5">
+                  <span class="font-label text-label-md text-on-surface">
+                    유예 시간 (grace_sec)
+                  </span>
+                  <div class="relative flex items-center">
+                    <input id="input-grace-sec" type="number" min="0" max="600" value placeholder="0"
+                      class="w-full pl-3 pr-10 py-2 rounded bg-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums focus:border-primary focus:ring-1 focus:ring-primary">
+                    <span class="font-body text-body-sm text-on-surface-variant absolute right-3 pointer-events-none">
+                      초
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  class="flex items-center justify-between px-3 py-2 rounded bg-surface border border-divider cursor-pointer">
+                  <span class="font-label text-label-md text-on-surface">사용 여부</span>
+                  <input id="input-zone-active" type="checkbox"
+                    class="w-5 h-5 rounded text-primary border-outline focus:ring-primary">
+                </label>
+
+              </div>
+            </form>
+
+            <footer
+              class="pt-gutter-md border-t border-divider flex flex-wrap items-center justify-between gap-gutter-sm">
+
+              <button id="btn-delete-zone" type="button" onclick="openDeleteModal()" disabled
+                class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-error-container text-on-error-container border border-error/30 font-label text-label-lg disabled:opacity-40 disabled:cursor-not-allowed">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+                <span>구역 삭제</span>
+              </button>
+
+              <button type="button" onclick="saveZoneSettings()"
+                class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+                <span>설정 저장</span>
+              </button>
+
+            </footer>
+
+          </article>
+
+        </div>
       </section>
 
-      <!-- 감지 물체 클래스 & 복합 규칙 (/api/classes, /api/combo-rules) -->
-      <section class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
-        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
-          <header class="px-gutter-lg py-gutter-md border-b border-divider">
-            <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">감지 물체 클래스</h2>
-          </header>
-          <ul id="class-list" class="divide-y divide-divider">
-            <li class="px-gutter-lg py-gutter-lg text-center font-body text-body-md text-on-surface-variant"
-              data-design-text-token="body-md">등록된 데이터가 없습니다.</li>
-          </ul>
-        </article>
+      <!-- 기존 API 연결 유지를 위한 숨김 요소 -->
+      <div id="class-list" class="hidden"></div>
 
-        <article class="bg-card border border-divider rounded-lg shadow-sm overflow-hidden flex flex-col">
-          <header class="px-gutter-lg py-gutter-md border-b border-divider">
-            <h2 class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">복합 위험 규칙</h2>
-          </header>
-          <ul id="combo-rules-list" class="divide-y divide-divider">
-            <li class="px-gutter-lg py-gutter-lg text-center font-body text-body-md text-on-surface-variant"
-              data-design-text-token="body-md">등록된 데이터가 없습니다.</li>
-          </ul>
-        </article>
-      </section>
+
+
     </main>
   </div>
 
@@ -941,19 +992,68 @@
         }
       } catch (_) { }
 
+
       try {
         const rulesData = await fetchJson('/api/combo-rules');
-        const rules = Array.isArray(rulesData) ? rulesData : (rulesData.items || rulesData.rules || []);
+        const rules = Array.isArray(rulesData)
+          ? rulesData
+          : (rulesData.items || rulesData.rules || []);
+
         if (rules.length > 0) {
           document.getElementById('combo-rules-list').innerHTML = rules.map(r => {
             const id = r.RULE_ID ?? r.id;
+            const description = r.DESCRIPTION || r.RULE_NAME || r.name || ('규칙 #' + id);
+            const useYn = r.USE_YN ?? r.use_yn ?? 'N';
+            const isActive = useYn === 'Y';
+
             return '<li class="px-gutter-lg py-3 flex items-center justify-between gap-3">' +
-              '<span class="font-body text-body-md text-on-card">' + escapeHtml(r.RULE_NAME || r.name || ('규칙 #' + id)) + '</span>' +
-              '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">#' + escapeHtml(id) + '</span>' +
+              '<div class="flex flex-col gap-1">' +
+              '<span class="font-body text-body-md text-on-card">' +
+              escapeHtml(description) +
+              '</span>' +
+              '<span class="text-sm text-on-surface-variant">#' +
+              escapeHtml(id) + '</span>' +
+              '</div>' +
+              '<button type="button" ' +
+              'class="px-3 py-2 rounded-lg text-sm font-medium border" ' +
+              'onclick="toggleComboRule(' + Number(id) + ', \'' + useYn + '\')">' +
+              (isActive ? '활성' : '비활성') +
+              '</button>' +
               '</li>';
           }).join('');
         }
-      } catch (_) { }
+      } catch (error) {
+        console.error('복합 위험 규칙 조회 실패:', error);
+      }
+    }
+
+    async function toggleComboRule(id, currentUseYn) {
+      const nextUseYn = currentUseYn === 'Y' ? 'N' : 'Y';
+
+      try {
+        await fetchJson('/api/combo-rules/' + id, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            use_yn: nextUseYn
+          })
+        });
+
+        const button = document.querySelector(
+          'button[onclick="toggleComboRule(' + id + ', \'' + currentUseYn + '\')"]'
+        );
+
+        if (button) {
+          button.textContent = nextUseYn === 'Y' ? '활성' : '비활성';
+          button.setAttribute(
+            'onclick',
+            'toggleComboRule(' + id + ', \'' + nextUseYn + '\')'
+          );
+        }
+
+      } catch (error) {
+        console.error('복합 규칙 변경 실패:', error);
+        alert('규칙 상태 변경에 실패했습니다.');
+      }
     }
 
 
