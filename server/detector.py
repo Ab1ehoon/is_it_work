@@ -15,7 +15,13 @@ class Detector:
         self.label_map = label_map or {}   # 모델 라벨 → TB_OBJ_CLASS.CLASS_NAME (COCO 모델로 시험할 때)
 
     def track(self, image_bgr):
-        res = self.model.track(image_bgr, persist=True, verbose=False)[0]
+        res = self.model.track(
+            image_bgr,
+            persist=True,
+            conf=0.1,
+            tracker="bytetrack.yaml",
+            verbose=False
+        )[0]
         out = []
         if res.boxes is None:
             return out
