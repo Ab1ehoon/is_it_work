@@ -7,6 +7,9 @@
 """
 
 
+MIN_CONF = 0.25  # 판정에 넘기는 최소 신뢰도 (추적 연결용 conf=0.1과 별개)
+
+
 class Detector:
     def __init__(self, model_path, class_name_to_id, label_map=None):
         from ultralytics import YOLO  # 지연 import
@@ -29,6 +32,8 @@ class Detector:
             name = res.names[int(b.cls)]
             cid = self.name_to_id.get(self.label_map.get(name, name))
             if cid is None:
+                continue
+            if float(b.conf) < MIN_CONF:
                 continue
             tid = int(b.id) if b.id is not None else None
             out.append({"class_id": cid, "track_id": tid, "bbox": [float(v) for v in b.xyxy[0]],
