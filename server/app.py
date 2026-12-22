@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from datetime import datetime, timedelta
 
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, g, jsonify, redirect, render_template, request
 from werkzeug.exceptions import HTTPException
 
 import logic as judge   # 판정 로직(logic.py)
@@ -133,8 +133,13 @@ def create_app(config=None, repo_factory=None):
         return render_template("index.html")
 
     @app.get("/test")
-    def test_page():  # 개발용: 웹캠·영상 파일 프레임을 /api/frame에 보내 판정을 확인하는 화면
+    def test_page():  # /test 는 YOLO 탐지 시험 화면(/yolo-test)으로 보낸다
+        return redirect("/yolo-test")
+
+    @app.get("/pipeline-test")
+    def pipeline_test_page():  # 개발용: 웹캠·영상 파일 프레임을 /api/frame에 보내 판정을 확인하는 화면(기존 /test)
         return render_template("test.html")
+
     @app.get("/alerts")
     def alerts_page():
         return render_template("alerts.html")

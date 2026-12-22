@@ -189,5 +189,11 @@ def test_legacy_webcam_routes_are_gone(ctx):
 
 def test_dev_test_page_served(ctx):
     c, sid, zone = ctx
-    html = c.get("/test").get_data(as_text=True)
+    html = c.get("/pipeline-test").get_data(as_text=True)
     assert "방치 감지 시험 화면" in html and "/api/frame" in html
+
+
+def test_test_redirects_to_yolo_test(ctx):
+    c, sid, zone = ctx
+    r = c.get("/test")
+    assert r.status_code in (301, 302) and r.headers["Location"].endswith("/yolo-test")
