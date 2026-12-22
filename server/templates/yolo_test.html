@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO26 모델 테스트</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+            text-align: center;
+            background: #f5f6fa;
+        }
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+        margin: 0 auto;
+        }
+
+        video {
+             display: block;
+            width: 100%;
+            background: black;
+            border-radius: 10px;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        button {
+            padding: 12px 20px;
+            margin: 10px;
+            cursor: pointer;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            text-align: left;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h2>YOLO26 의자·가방 탐지 테스트</h2>
+
+    <div class="video-container">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <canvas id="canvas" hidden></canvas>
+
+    <div>
+        <button onclick="startCamera()">카메라 시작</button>
+        <button onclick="stopCamera()">카메라 종료</button>
+        <button onclick="startAutoDetect()">자동 탐지 시작</button>
+        <button onclick="stopAutoDetect()">탐지 중지</button>
+    </div>
+
+    <div id="result">카메라를 시작해 주세요.</div>
+
+    <script>
+        const video = document.getElementById("video");
+        const canvas = document.getElementById("canvas");
+        const result = document.getElementById("result");
+        const overlay = document.getElementById("overlay");
+
+                // 자동 탐지 상태 관리
+        let autoDetectTimer = null;
+        let isDetecting = false;
+
+        // 자동 탐지 시작
+        function startAutoDetect() {
+            if (!video.srcObject) {
+                result.textContent = "먼저 카메라를 시작해 주세요.";
+                return;
+            }
+
+            if (autoDetectTimer !== null) {
+                return;
+            }
+
+            result.textContent = "자동 탐지를 시작합니다.";
+
+            detect();
+
+            autoDetectTimer = setInterval(() => {
+                detect();
+            }, 1500);
+        }
+
+        // 자동 탐지 중지
+        function stopAutoDetect() {
+            if (autoDetectTimer !== null) {
+                clearInterval(autoDetectTimer);
+                autoDetectTimer = null;
+            }
+
+            const overlayCtx = overlay.getContext("2d");
+            overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+            result.textContent = "자동 탐지가 중지되었습니다.";
+        }
+
+  
+        async function startCamera() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("브라우저에서 카메라 기능을 사용할 수 없습니다.");
+                }
+
+                // 기존 카메라 연결 종료
+                if (video.srcObject) {
+                    video.srcObject.getTracks().forEach(track => track.stop());
+                 video.srcObject = null;
+                }
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        deviceId: {
+                            exact: "9b4c2ef4294ff470ca8a142e18034ad9491ea9149da6aef39516972bdfda44ac"
+                        }
+                    },
+                     audio: false
+                });
+
+                video.srcObject = stream;
+                await video.play();
+
+                result.textContent = "USB 웹캠이 시작되었습니다.";
+
+            } catch (error) {
+                console.error("카메라 오류:", error);
+                result.textContent = "카메라 오류: " + error.name + " / " + error.message;
+            }
+        }
+
+
+        function stopCamera() {
+            stopAutoDetect();
+
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+
+            result.textContent = "카메라가 종료되었습니다.";
+        }
+
+        async function detect() {
+            if (!video.srcObject) {
+                result.textContent = "먼저 카메라를 시작해 주세요.";
+                return;
+            }
+
+            if (isDetecting) {
+                return;
+            }
+
+            isDetecting = true;
+
+            try {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(video, 0, 0);
+
+                const blob = await new Promise(resolve =>
+                    canvas.toBlob(resolve, "image/jpeg")
+                );
+
+                if (!blob) {
+                    throw new Error("이미지 생성에 실패했습니다.");
+                }
+
+                const formData = new FormData();
+                formData.append("frame", blob, "frame.jpg");
+
+                const response = await fetch("/api/test/detect", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                result.textContent = JSON.stringify(data, null, 2);
+
+                overlay.width = video.videoWidth;
+                overlay.height = video.videoHeight;
+
+                const overlayCtx = overlay.getContext("2d");
+                overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+                if (data.success && data.detections) {
+                    data.detections.forEach(item => {
+                        const [x1, y1, x2, y2] = item.box;
+
+                        overlayCtx.strokeStyle = "#00ff00";
+                        overlayCtx.lineWidth = 3;
+                        overlayCtx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+                        const label = `${item.class} ${(item.confidence * 100).toFixed(1)}%`;
+
+                        overlayCtx.font = "18px Arial";
+                        const textWidth = overlayCtx.measureText(label).width;
+
+                        overlayCtx.fillStyle = "#00ff00";
+                        overlayCtx.fillRect(x1, Math.max(0, y1 - 28), textWidth + 10, 28);
+
+                        overlayCtx.fillStyle = "#000000";
+                        overlayCtx.fillText(label, x1 + 5, Math.max(19, y1 - 8));
+                    });
+                }
+
+            } catch (error) {
+                result.textContent = "탐지 요청 오류: " + error.message;
+
+            } finally {
+                isDetecting = false;
+            }
+        }
+    </script>
+</body>
+</html>
