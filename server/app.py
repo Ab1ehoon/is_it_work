@@ -520,5 +520,13 @@ def create_app(config=None, repo_factory=None):
 
 
 if __name__ == "__main__":
-    create_app().run(host=os.environ.get("AOD_HOST", "127.0.0.1"), port=int(os.environ.get("AOD_PORT", "5000")),
-                     debug=False)
+    factory = None
+    if os.environ.get("AOD_DB", "sqlite").lower() == "oracle":
+        # AOD_DB=oracle 이면 Oracle에 저장한다. 비밀번호는 시작할 때 입력창으로만 받는다(환경변수 AOD_ORACLE_*).
+        from oracle_store import OracleRepo   # oracledb는 Oracle을 쓸 때만 불러온다
+        factory = OracleRepo
+        print("저장소: Oracle", flush=True)
+    else:
+        print("저장소: SQLite (Oracle을 쓰려면 AOD_DB=oracle)", flush=True)
+    create_app(repo_factory=factory).run(host=os.environ.get("AOD_HOST", "127.0.0.1"),
+                                         port=int(os.environ.get("AOD_PORT", "5000")), debug=False)
