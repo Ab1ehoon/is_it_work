@@ -216,9 +216,12 @@
             <span class="material-symbols-outlined text-[18px]">person</span>
           </div>
           <div class="flex flex-col min-w-0">
-            <span class="font-label text-label-md text-on-card" data-design-text-token="label-md">병원 안전 관리자</span>
-            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">WardClear
-              관제</span>
+            <span class="font-label text-label-md text-on-card">
+              {{ session.get('staff', {}).get('STAFF_NAME', '직원') }}
+            </span>
+            <span class="font-body text-label-sm text-on-surface-variant">
+              수간호사
+            </span>
           </div>
         </div>
       </div>

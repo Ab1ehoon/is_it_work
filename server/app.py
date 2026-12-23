@@ -9,11 +9,16 @@ import uuid
 from pathlib import Path
 from datetime import datetime, timedelta
 
-from flask import Flask, g, jsonify, redirect, render_template, request
+from flask import (
+    Flask, g, jsonify, redirect, render_template, request, session
+)
 from werkzeug.exceptions import HTTPException
 
 import logic as judge   # 판정 로직(logic.py)
 from store import Repo
+
+from auth import AuthService
+from test_staff_repository import TestStaffRepository
 
 ROLES = {"GUARDIAN", "CAREGIVER", "NURSE"}
 ROOT = Path(__file__).resolve().parent.parent   # 저장소 루트(yolo26s.pt가 있는 곳)
@@ -61,6 +66,12 @@ def valid_hhmm(s):
 def create_app(config=None, repo_factory=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+
+    app.secret_key = os.environ.get(
+        "WARD_CLEAR_SECRET_KEY",
+        "dev-only-change-this-key"
+    )
+
     if config:
         app.config.update(config)
     cfg = judge.TUNING   # 판정 기준값(logic.py)
@@ -73,6 +84,10 @@ def create_app(config=None, repo_factory=None):
     boot = factory()
     boot.init()
     boot.close()
+
+    # 직원 로그인 인증 서비스
+    staff_repository = TestStaffRepository()
+    auth_service = AuthService(staff_repository)
 
     def repo():
         if "repo" not in g:
@@ -142,21 +157,62 @@ def create_app(config=None, repo_factory=None):
 
     @app.get("/alerts")
     def alerts_page():
+        auth = login_required()
+        if auth:
+            return auth
         return render_template("alerts.html")
+    
     @app.get("/login")
     def login_page():
         return render_template("login.html")
 
+    @app.post("/api/login")
+    def login_api():
+        data = body()
+
+        login_id = data.get("user_id", "")
+        password = data.get("password", "")
+
+        staff = auth_service.authenticate(login_id, password)
+
+        if not staff:
+            return jsonify({
+                "success": False,
+                "message": "아이디 또는 비밀번호를 확인해 주세요."
+            }), 401
+
+        session.clear()
+        session["staff"] = staff
+
+        return jsonify({
+            "success": True,
+            "staff": staff
+        })
+
+    @app.post("/api/logout")
+    def logout_api():
+        session.clear()
+        return jsonify({"success": True})
+
+    def login_required():
+        if not session.get("staff"):
+            return redirect("/login")
+        return None
 
     @app.get("/settings")
     def settings_page():
+        auth = login_required()
+        if auth:
+            return auth
         return render_template("settings.html")
-
-
+    
     @app.get("/history")
     def history_page():
+        auth = login_required()
+        if auth:
+            return auth
         return render_template("history.html")
-
+    
     @app.get("/yolo-test")
     def yolo_test_page(): # 개발용: YOLO26 의자·가방 탐지 전용 테스트 화면
         return render_template("yolo_test.html")
@@ -240,6 +296,9 @@ def create_app(config=None, repo_factory=None):
                        detector_ready=bool(app.config["MODEL_PATH"]))
     @app.get("/dashboard")
     def dashboard_page():
+        auth = login_required()
+        if auth:
+            return auth
         return render_template("dashboard.html")
 
     

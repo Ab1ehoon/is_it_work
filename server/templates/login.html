@@ -1,6 +1,6 @@
-
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,7 +10,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
 
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
 
@@ -58,7 +59,8 @@
 
       <!-- 로고 -->
       <div class="text-center mb-9">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand text-white shadow-lg shadow-brand/20 mb-4">
+        <div
+          class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand text-white shadow-lg shadow-brand/20 mb-4">
           <span class="material-symbols-outlined text-4xl">health_and_safety</span>
         </div>
 
@@ -96,15 +98,8 @@
                 person
               </span>
 
-              <input
-                type="text"
-                id="user-id"
-                name="user_id"
-                placeholder="아이디를 입력하세요"
-                autocomplete="username"
-                required
-                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm"
-              >
+              <input type="text" id="user-id" name="user_id" placeholder="아이디를 입력하세요" autocomplete="username" required
+                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm">
             </div>
           </div>
 
@@ -119,26 +114,16 @@
                 lock
               </span>
 
-              <input
-                type="password"
-                id="password"
-                name="password"
-                placeholder="비밀번호를 입력하세요"
-                autocomplete="current-password"
-                required
-                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm"
-              >
+              <input type="password" id="password" name="password" placeholder="비밀번호를 입력하세요"
+                autocomplete="current-password" required
+                class="w-full h-12 pl-11 pr-4 rounded-lg border border-divider focus:border-brand focus:ring-2 focus:ring-brand/10 text-sm">
             </div>
           </div>
 
           <!-- 로그인 상태 유지 -->
           <div class="flex items-center justify-between">
             <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-              <input
-                type="checkbox"
-                id="remember"
-                class="rounded border-slate-300 text-brand focus:ring-brand"
-              >
+              <input type="checkbox" id="remember" class="rounded border-slate-300 text-brand focus:ring-brand">
               로그인 상태 유지
             </label>
 
@@ -148,19 +133,15 @@
           </div>
 
           <!-- 로그인 버튼 -->
-          <button
-            type="submit"
-            class="w-full h-12 rounded-lg bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors shadow-sm"
-          >
+          <button type="submit"
+            class="w-full h-12 rounded-lg bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors shadow-sm">
             로그인
           </button>
 
           <!-- 안내 메시지 -->
-          <p
-            id="login-message"
+          <p id="login-message"
             class="hidden text-sm text-center text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-3"
-            role="status"
-          ></p>
+            role="status"></p>
 
         </form>
       </section>
@@ -179,24 +160,47 @@
   </main>
 
   <script>
-    // 현재는 로그인 API가 없으므로 화면 동작만 확인합니다.
-    document.getElementById("login-form").addEventListener("submit", function(event) {
+    document.getElementById("login-form").addEventListener("submit", async function (event) {
       event.preventDefault();
 
       const userId = document.getElementById("user-id").value.trim();
       const password = document.getElementById("password").value;
       const message = document.getElementById("login-message");
 
+      message.classList.remove("hidden");
+
       if (!userId || !password) {
         message.textContent = "아이디와 비밀번호를 입력해 주세요.";
-        message.classList.remove("hidden");
         return;
       }
 
-      message.textContent = "로그인 인증 기능은 아직 연결되지 않았습니다.";
-      message.classList.remove("hidden");
+      try {
+        const response = await fetch("/api/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            user_id: userId,
+            password: password
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          message.textContent = result.message || "로그인에 실패했습니다.";
+          return;
+        }
+
+        window.location.href = "/dashboard";
+
+      } catch (error) {
+        message.textContent = "서버 연결에 실패했습니다.";
+      }
     });
   </script>
 
 </body>
+
 </html>
