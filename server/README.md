@@ -26,7 +26,6 @@ python app.py
 | `detector.py` | YOLO 탐지·추적 | 손선아 |
 | `store.py` | 저장소(지금은 SQLite → Oracle로 교체) | 김헌 |
 | `schema.sql` | Oracle 테이블 생성 스크립트(초안) | 김헌 |
-| `templates/index.html` | 개발용 확인 화면(읽기 전용) | 김나라가 실제 화면으로 교체 |
 | `templates/test.html` | 웹캠·영상 파일 시험 화면(`/test`, 개발용) | |
 | `test_api.py` | 자동 테스트 | |
 

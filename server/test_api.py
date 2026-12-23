@@ -176,7 +176,8 @@ def test_image_without_model_is_501(ctx):
 
 def test_index_and_health(ctx):
     c, sid, zone = ctx
-    assert "방치 물체 감지" in c.get("/").get_data(as_text=True)
+    r = c.get("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith(("/login", "/dashboard"))
     h = c.get("/api/health").get_json()
     assert h["status"] == "ok" and h["detector_ready"] is False
 

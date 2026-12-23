@@ -145,7 +145,10 @@ def create_app(config=None, repo_factory=None):
     # ------------------------------------------------------------------ 기본
     @app.get("/")
     def index():  # 개발용 확인 화면(읽기 전용). 실제 화면은 김나라가 이 자리를 교체한다.
-        return render_template("index.html")
+        auth = login_required()
+        if auth:
+            return auth
+        return redirect("/dashboard")
 
     @app.get("/test")
     def test_page():  # /test 는 YOLO 탐지 시험 화면(/yolo-test)으로 보낸다
