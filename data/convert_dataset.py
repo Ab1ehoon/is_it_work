@@ -23,12 +23,11 @@ TARGET_CLASS_TO_ID = {
 # 원본 Roboflow 클래스명 → 최종 클래스명
 # 실제 데이터셋의 data.yaml을 확인한 뒤 필요한 이름을 추가할 것
 CLASS_NAME_MAPPING = {
-    "wheelchair_occupied": "wheelchair_occupied",
-    "wheelchair_empty": "wheelchair_empty",
     "iv_pole": "iv_pole",
-    "bed": "bed",
+    "hospital_bed": "bed",
+    "operating_bed": "bed",
+    "xray_bed": "bed",
     "chair": "chair",
-    "bag": "bag",
 }
 
 IMAGE_EXTENSIONS = {
@@ -73,28 +72,15 @@ def load_class_names(config):
 
 
 def resolve_image_dir(dataset_dir, config, split):
-    """data.yaml에 기록된 이미지 폴더 경로를 찾는다."""
+    """데이터셋 내부의 train/valid/test 이미지 폴더를 찾는다."""
 
-    split_key = "val" if split == "valid" else split
-    split_path = config.get(split_key)
+    image_dir = dataset_dir / split / "images"
 
-    if split_path is None and split == "valid":
-        split_path = config.get("valid")
+    if not image_dir.exists() and split == "valid":
+        image_dir = dataset_dir / "valid" / "images"
 
-    if split_path is None:
+    if not image_dir.exists():
         return None
-
-    if not isinstance(split_path, str):
-        raise ValueError(f"{split_key} 경로는 문자열이어야 합니다.")
-
-    base_path = Path(config.get("path", "."))
-    if not base_path.is_absolute():
-        base_path = dataset_dir / base_path
-
-    image_dir = Path(split_path)
-
-    if not image_dir.is_absolute():
-        image_dir = base_path / image_dir
 
     return image_dir.resolve()
 
@@ -154,10 +140,8 @@ def convert_label_file(
                     and 0 < width <= 1
                     and 0 < height <= 1
                 ):
-                    raise ValueError(
-                        f"{label_path}, {line_number}행: "
-                        "YOLO 좌표 범위를 벗어났습니다."
-                    )
+                    removed_count += 1
+                    continue
 
                 # 최종 클래스에 없는 객체는 제외
                 if old_class_id not in class_mapping:
