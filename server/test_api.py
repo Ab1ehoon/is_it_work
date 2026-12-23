@@ -197,3 +197,27 @@ def test_test_redirects_to_yolo_test(ctx):
     c, sid, zone = ctx
     r = c.get("/test")
     assert r.status_code in (301, 302) and r.headers["Location"].endswith("/yolo-test")
+
+
+def test_track_id_change_keeps_timer(ctx):
+    c, sid, _ = ctx
+    frame(c, sid, t(0), [chair(tid=1)])
+    frame(c, sid, t(2), [chair(tid=2)])        # 추적기가 ID를 새로 매김 (같은 위치, 유예 3초 이내)
+    out = frame(c, sid, t(10), [chair(tid=2)])
+    assert len(out["new_events"]) == 1         # 최초 t(0) 기준으로 10초 경과
+
+
+def test_track_id_change_after_grace_starts_new_timer(ctx):
+    c, sid, _ = ctx
+    frame(c, sid, t(0), [chair(tid=1)])
+    frame(c, sid, t(5), [chair(tid=2)])        # 3초 유예를 넘겨 사라졌다가 새 ID로 나타남
+    out = frame(c, sid, t(10), [chair(tid=2)])
+    assert out["new_events"] == []             # t(5)부터 다시 시작했으므로 아직 방치 아님
+
+
+def test_track_id_change_far_away_is_not_adopted(ctx):
+    c, sid, _ = ctx
+    frame(c, sid, t(0), [chair(tid=1, cx=300)])
+    frame(c, sid, t(2), [chair(tid=2, cx=800)])  # 멀리 떨어진 다른 물체
+    out = frame(c, sid, t(10), [chair(tid=2, cx=800)])
+    assert out["new_events"] == []
