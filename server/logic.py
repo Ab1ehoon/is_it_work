@@ -129,6 +129,26 @@ class SessionState:
         self.dwell = {}
 
 
+def adopt_orphan(dwell, seen, key, d, ts, cfg):
+    """추적기가 ID를 새로 매겨도 같은 물체의 체류 타이머를 이어받는다.
+
+    같은 구역에서 이번 프레임에 안 보인 항목 중 같은 클래스이고, 가림 유예 안에 사라졌으며,
+    기준 위치가 박스 긴 변 x MOVE_RATIO 이내인 것 가운데 가장 가까운 것을 새 키로 옮긴다.
+    """
+    cen = center(d["bbox"])
+    limit = cfg.MOVE_RATIO * long_side(d["bbox"])
+    best_key, best_dist = None, None
+    for k, v in dwell.items():
+        if k[1] != key[1] or k in seen or v.get("class_id") != d["class_id"]:
+            continue
+        if (ts - v["last"]).total_seconds() > cfg.OCCLUSION_GRACE_SEC:
+            continue
+        dist = ((cen[0] - v["anchor"][0]) ** 2 + (cen[1] - v["anchor"][1]) ** 2) ** 0.5
+        if dist <= limit and (best_dist is None or dist < best_dist):
+            best_key, best_dist = k, dist
+    return dwell.pop(best_key) if best_key is not None else None
+
+
 def evaluate(state, detections, ts, zones, classes, rules, cfg):
     """한 프레임을 평가한다.
 
@@ -176,6 +196,10 @@ def evaluate(state, detections, ts, zones, classes, rules, cfg):
                 continue
             seen.add(key)
             st = state.dwell.get(key)
+            if st is None:  # 새 트랙 ID: 방금 사라진 같은 물체가 있으면 타이머를 이어받는다
+                st = adopt_orphan(state.dwell, seen, key, d, ts, cfg)
+                if st is not None:
+                    state.dwell[key] = st
             cen = center(d["bbox"])
             if st is not None:
                 moved = ((cen[0] - st["anchor"][0]) ** 2 + (cen[1] - st["anchor"][1]) ** 2) ** 0.5

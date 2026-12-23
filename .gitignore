@@ -10,6 +10,7 @@ __pycache__/
 *.onnx
 data/*
 !data/README.md
+!data/convert_dataset.py
 recordings/
 runs/
 *.db

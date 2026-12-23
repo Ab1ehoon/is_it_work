@@ -1,0 +1,471 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>실시간 현황 — WardClear</title>
+  <script src="/static/tailwind.js"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#285C46',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E7F4E9',
+        'on-primary-container': '#1A503B',
+        'sage-green': '#91B58A',
+        'on-sage-green': '#183717',
+        'secondary': '#466642',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D5FBCC',
+        'on-secondary-container': '#183717',
+        'surface': '#F4F7F3',
+        'on-surface': '#26352D',
+        'card': '#FFFFFF',
+        'on-card': '#26352D',
+        'surface-container-low': '#F4F7F3',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#E7F4E9',
+        'muted': '#78857C',
+        'on-surface-variant': '#556159',
+        'divider': '#E5EBE5',
+        'outline': '#BCCAC0',
+        'outline-variant': '#E5EBE5',
+        'danger': '#C04A46',
+        'error': '#AC3231',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#8B191D',
+        'warning': '#94692B',
+        'warning-container': '#FFEEDD',
+        'on-warning-container': '#633F00',
+        'success': '#3F7D5B',
+        'success-container': '#E7F4E9',
+        'on-success-container': '#005232',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '28px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 공통 좌측 고정 사이드바 -->
+    <aside class="w-full lg:w-[260px] lg:shrink-0 bg-card border-b lg:border-b-0 lg:border-r border-divider flex flex-col justify-between lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div>
+        <!-- 브랜드 로고 및 슬로건 -->
+        <div class="px-gutter-lg py-gutter-lg border-b border-divider flex items-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2.5L4.5 5.8V11.5C4.5 16.4 7.7 20.9 12 22C16.3 20.9 19.5 16.4 19.5 11.5V5.8L12 2.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+              <circle cx="12" cy="11.5" r="3" stroke="currentColor" stroke-width="1.8"></circle>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-on-card leading-tight" data-design-text-token="title-md">WardClear</span>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">작은 방치도 놓치지 않게</span>
+          </div>
+        </div>
+
+        <!-- 메뉴 -->
+        <nav aria-label="주 메뉴" class="p-gutter-md flex flex-col gap-1.5">
+          <a href="/dashboard" aria-current="page" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px] text-on-primary" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">실시간 현황</span>
+          </a>
+          <a href="/alerts" class="flex items-center justify-between gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+              <span data-design-text-token="label-lg">알림</span>
+            </span>
+            <span id="sidebar-unread-count" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">0</span>
+            </span>
+          </a>
+          <a href="/settings" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg">구역·시간대 설정</span>
+          </a>
+          <a href="/history" class="flex items-center gap-3 px-gutter-md py-2.5 rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+            <span data-design-text-token="label-lg">조치 기록</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- 하단 시스템 상태 및 프로필 영역 -->
+      <div class="p-gutter-md border-t border-divider flex flex-col gap-3">
+        <div class="bg-surface rounded-md p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">서버 연결 상태</span>
+            <span id="server-health-status" class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-outline" aria-hidden="true"></span>
+              확인 중
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">감지 시스템 상태</span>
+            <span id="detection-system-status" class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-outline" aria-hidden="true"></span>
+              대기 중
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 px-1 py-1">
+          <div class="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-[18px]">person</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-on-card" data-design-text-token="label-md">병원 안전 관리자</span>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">WardClear 관제</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 오른쪽 메인 콘텐츠 -->
+    <main class="flex-1 min-w-0 p-gutter-lg lg:p-gutter-xl flex flex-col gap-section">
+
+      <!-- 상단 헤더 -->
+      <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">실시간 현황</h1>
+          <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">현재 감지 구역의 방치 물체 및 위험 상황을 확인합니다.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-card border border-divider">
+            <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">schedule</span>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">마지막 갱신</span>
+            <span id="last-updated-at" class="font-mono text-mono-sm text-on-card tabular-nums" data-design-text-token="mono-sm">-</span>
+          </div>
+
+          <a href="/alerts" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-2 px-gutter-md py-2 rounded bg-card text-primary border border-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications_active</span>
+            <span data-design-text-token="label-lg">미확인 알림</span>
+            <span id="header-unread-count" class="inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums" data-design-text-token="label-sm">0</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- 요약 카드 4개 -->
+      <section aria-label="실시간 감지 요약" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-2">
+            <h2 class="font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">전체 감지 이벤트</h2>
+            <span class="w-9 h-9 rounded-md bg-primary-container text-primary inline-flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px]">monitoring</span>
+            </span>
+          </header>
+          <div class="flex flex-col gap-1">
+            <p id="kpi-total-events" class="font-display text-display-lg text-on-card tabular-nums" data-design-text-token="display-lg">0</p>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">활성 감지 구역 기준 현황</p>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-2">
+            <h2 class="font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">위험</h2>
+            <span class="w-9 h-9 rounded-md bg-error-container text-danger inline-flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px]">error</span>
+            </span>
+          </header>
+          <div class="flex flex-col gap-1">
+            <p id="kpi-danger-events" class="font-display text-display-lg text-danger tabular-nums" data-design-text-token="display-lg">0</p>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">즉시 확인 및 이동 조치 필요</p>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-2">
+            <h2 class="font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">확인 필요</h2>
+            <span class="w-9 h-9 rounded-md bg-warning-container text-warning inline-flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px]">warning</span>
+            </span>
+          </header>
+          <div class="flex flex-col gap-1">
+            <p id="kpi-warning-events" class="font-display text-display-lg text-warning tabular-nums" data-design-text-token="display-lg">0</p>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">유예 시간 경과 후 점검 대상</p>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-card text-on-card border border-divider rounded-lg p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-2">
+            <h2 class="font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">미조치</h2>
+            <span class="w-9 h-9 rounded-md bg-success-container text-success inline-flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px]">pending_actions</span>
+            </span>
+          </header>
+          <div class="flex flex-col gap-1">
+            <p id="kpi-open-events" class="font-display text-display-lg text-on-card tabular-nums" data-design-text-token="display-lg">0</p>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">조치 확인 대기 중 이벤트</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 구역별 감지 현황 (/api/stats/zones) -->
+      <section aria-label="구역별 감지 현황" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">구역별 감지 현황</h2>
+          <span id="zone-stats-count" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">등록된 구역 0개</span>
+        </div>
+
+        <div id="zone-stats-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+          <div class="col-span-full bg-card border border-divider rounded-lg p-gutter-xl text-center flex flex-col items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-[28px] text-muted" aria-hidden="true">location_off</span>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">등록된 구역이 없습니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 최근 발생 이벤트 테이블 (/api/events) -->
+      <section aria-label="최근 발생 이벤트" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">최근 발생 이벤트</h2>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">행을 클릭하면 이벤트 상세정보를 확인할 수 있습니다</span>
+        </div>
+
+        <div class="bg-card border border-divider rounded-lg overflow-hidden shadow-sm">
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface border-b border-divider">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant"><span data-design-text-token="label-md">이벤트 ID</span></th>
+                  <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant"><span data-design-text-token="label-md">구역명</span></th>
+                  <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant"><span data-design-text-token="label-md">감지 물체</span></th>
+                  <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant"><span data-design-text-token="label-md">위험 단계</span></th>
+                  <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-variant"><span data-design-text-token="label-md">진행 상태</span></th>
+                </tr>
+              </thead>
+              <tbody id="recent-events-tbody" class="divide-y divide-divider">
+                <tr>
+                  <td colspan="5" class="px-gutter-md py-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                    <span data-design-text-token="body-md">조회된 이벤트가 없습니다.</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 이벤트 상세정보 모달 (/api/events/{id}) -->
+  <div id="event-detail-modal" class="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-md" hidden role="dialog" aria-modal="true" aria-labelledby="modal-event-title">
+    <div class="bg-card border border-divider rounded-lg shadow-lg w-full max-w-lg p-gutter-lg flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between pb-gutter-md border-b border-divider">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="modal-event-title" class="font-headline text-headline-md text-on-card" data-design-text-token="headline-md">이벤트 상세정보</h2>
+          <span id="modal-event-id" class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">-</span>
+        </div>
+        <button type="button" onclick="closeEventModal()" aria-label="대화상자 닫기" class="inline-flex items-center justify-center w-9 h-9 rounded text-on-surface-variant hover:bg-surface hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <dl class="grid grid-cols-2 gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <dt class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">구역명</dt>
+          <dd id="modal-event-zone" class="font-body text-body-md text-on-card" data-design-text-token="body-md">-</dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">감지 물체</dt>
+          <dd id="modal-event-object" class="font-body text-body-md text-on-card" data-design-text-token="body-md">-</dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">위험 단계</dt>
+          <dd id="modal-event-level" class="font-label text-label-md text-on-card" data-design-text-token="label-md">-</dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">진행 상태</dt>
+          <dd id="modal-event-status" class="font-label text-label-md text-on-card" data-design-text-token="label-md">-</dd>
+        </div>
+      </dl>
+      <footer class="pt-gutter-md border-t border-divider flex items-center justify-end gap-gutter-sm">
+        <button type="button" onclick="closeEventModal()" class="px-gutter-md py-2 rounded bg-card text-on-surface border border-outline font-label text-label-lg hover:bg-surface">
+          <span data-design-text-token="label-lg">닫기</span>
+        </button>
+        <a href="/history" class="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container">
+          <span data-design-text-token="label-lg">조치 기록으로 이동</span>
+        </a>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function levelBadgeClass(levelCd) {
+      if (levelCd === 'HIGH' || levelCd === 'DANGER' || levelCd === '위험') return 'bg-error-container text-on-error-container';
+      if (levelCd === 'MEDIUM' || levelCd === 'WARNING' || levelCd === '확인 필요') return 'bg-warning-container text-on-warning-container';
+      return 'bg-success-container text-on-success-container';
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) throw new Error(res.statusText);
+      return res.json();
+    }
+
+    async function loadDashboard() {
+      try {
+        await fetchJson('/api/health');
+        const healthEl = document.getElementById('server-health-status');
+        healthEl.className = 'inline-flex items-center gap-1.5 font-label text-label-sm text-success';
+        healthEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>정상 연결';
+        const sysEl = document.getElementById('detection-system-status');
+        sysEl.className = 'inline-flex items-center gap-1.5 font-label text-label-sm text-primary';
+        sysEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>가동 중';
+      } catch (_) {}
+
+      try {
+        const alertsData = await fetchJson('/api/alerts');
+        const alerts = Array.isArray(alertsData) ? alertsData : (alertsData.items || alertsData.alerts || []);
+        const unread = alerts.filter(a => a.IS_READ === 0 || a.IS_READ === false || a.is_read === false).length;
+        document.getElementById('sidebar-unread-count').textContent = unread;
+        document.getElementById('header-unread-count').textContent = unread;
+      } catch (_) {}
+
+      try {
+        const zonesData = await fetchJson('/api/stats/zones');
+        const zones = Array.isArray(zonesData) ? zonesData : (zonesData.items || zonesData.zones || []);
+        document.getElementById('zone-stats-count').textContent = '등록된 구역 ' + zones.length + '개';
+        const grid = document.getElementById('zone-stats-grid');
+        if (zones.length > 0) {
+          grid.innerHTML = zones.map(z => {
+            const openCnt = Number(z.OPEN_CNT ?? 0);
+            const eventCnt = Number(z.EVENT_CNT ?? 0);
+            const borderCls = openCnt > 0 ? 'border-l-4 border-l-danger' : 'border-l-4 border-l-success';
+            const badgeCls = openCnt > 0 ? 'bg-error-container text-on-error-container' : 'bg-success-container text-on-success-container';
+            const badgeText = openCnt > 0 ? '미조치 ' + openCnt + '건' : '정상';
+            return '<article data-zone-id="' + escapeHtml(z.ZONE_ID) + '" class="h-full bg-card border border-divider ' + borderCls + ' rounded-lg p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">' +
+              '<header class="flex items-start justify-between gap-2">' +
+                '<div class="flex flex-col gap-0.5">' +
+                  '<h3 class="font-title text-title-md text-on-card">' + escapeHtml(z.ZONE_NAME || '-') + '</h3>' +
+                  '<span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">ZONE #' + escapeHtml(z.ZONE_ID) + '</span>' +
+                '</div>' +
+                '<span class="inline-flex items-center px-2.5 py-1 rounded-full ' + badgeCls + ' font-label text-label-md shrink-0">' + badgeText + '</span>' +
+              '</header>' +
+              '<footer class="pt-3 border-t border-divider flex items-center justify-between gap-2">' +
+                '<span class="font-body text-body-sm text-on-surface-variant">누적 이벤트</span>' +
+                '<span class="font-mono text-mono-sm text-on-card tabular-nums">' + eventCnt + '건</span>' +
+              '</footer>' +
+            '</article>';
+          }).join('');
+        }
+      } catch (_) {}
+
+      try {
+        const eventsData = await fetchJson('/api/events');
+        const events = Array.isArray(eventsData) ? eventsData : (eventsData.items || eventsData.events || []);
+        document.getElementById('kpi-total-events').textContent = events.length;
+        document.getElementById('kpi-danger-events').textContent = events.filter(e => e.LEVEL_CD === 'HIGH' || e.LEVEL_CD === 'DANGER' || e.LEVEL_CD === '위험').length;
+        document.getElementById('kpi-warning-events').textContent = events.filter(e => e.LEVEL_CD === 'MEDIUM' || e.LEVEL_CD === 'WARNING' || e.LEVEL_CD === '확인 필요').length;
+        document.getElementById('kpi-open-events').textContent = events.filter(e => e.STATUS === 'OPEN' || e.STATUS === '미조치').length;
+        document.getElementById('last-updated-at').textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+
+        const tbody = document.getElementById('recent-events-tbody');
+        if (events.length > 0) {
+          tbody.innerHTML = events.map(ev =>
+            '<tr onclick="openEventModal(' + Number(ev.EVENT_ID) + ')" class="hover:bg-primary-container/30 transition-colors duration-state-change ease-state-change cursor-pointer">' +
+              '<td class="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface tabular-nums">' + escapeHtml(ev.EVENT_ID) + '</td>' +
+              '<td class="px-gutter-md py-3.5 font-body text-body-md text-on-card">' + escapeHtml(ev.ZONE_NAME || '-') + '</td>' +
+              '<td class="px-gutter-md py-3.5 font-body text-body-md text-on-card">' + escapeHtml(ev.CLASS_NAME || '-') + '</td>' +
+              '<td class="px-gutter-md py-3.5"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full ' + levelBadgeClass(ev.LEVEL_CD) + ' font-label text-label-md">' + escapeHtml(ev.LEVEL_CD || '-') + '</span></td>' +
+              '<td class="px-gutter-md py-3.5 font-label text-label-md text-on-card">' + escapeHtml(ev.STATUS || '-') + '</td>' +
+            '</tr>'
+          ).join('');
+        }
+      } catch (_) {}
+    }
+
+    async function openEventModal(eventId) {
+      document.getElementById('modal-event-id').textContent = eventId;
+      document.getElementById('event-detail-modal').hidden = false;
+      try {
+        const ev = await fetchJson('/api/events/' + Number(eventId));
+        document.getElementById('modal-event-zone').textContent = ev.ZONE_NAME || '-';
+        document.getElementById('modal-event-object').textContent = ev.CLASS_NAME || '-';
+        document.getElementById('modal-event-level').textContent = ev.LEVEL_CD || '-';
+        document.getElementById('modal-event-status').textContent = ev.STATUS || '-';
+      } catch (_) {}
+    }
+
+    function closeEventModal() {
+      document.getElementById('event-detail-modal').hidden = true;
+    }
+
+    document.addEventListener('DOMContentLoaded', loadDashboard);
+  </script>
+
+
+</body></html>
